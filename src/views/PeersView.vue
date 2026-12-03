@@ -369,7 +369,7 @@ function downloadModalQR() {
             <option value="">{{ t('connectionsView.autoServer') }}</option>
             <option v-for="s in servers" :key="s.id" :value="s.id">
               {{ s.name }} ({{ s.location }}) — {{ s.current_peers }}/{{ s.max_peers }}
-              {{ serverPing[s.id] ? (serverPing[s.id].available ? ` · ${serverPing[s.id].latency_ms}ms` : ` · ${t('connectionsView.unavailableLabel')}`) : '' }}
+              {{ serverPing[s.id] ? (serverPing[s.id].available ? ` · Control → /health: ${serverPing[s.id].latency_ms} ms` : ` · ${t('connectionsView.unavailableLabel')}`) : '' }}
             </option>
           </select>
           <input
