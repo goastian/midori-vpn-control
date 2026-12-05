@@ -1,59 +1,89 @@
 <script setup lang="ts">
-import { computed, ref, onMounted, onUnmounted } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useEventListener, useMediaQuery } from '@vueuse/core'
 import LanguageSelector from '../components/LanguageSelector.vue'
+import LandingArtwork from '../components/LandingArtwork.vue'
 import { useLocale } from '../lib/i18n'
+import { publicPath } from '../lib/seo'
 
-// Animated counter for hero stats
-function useAnimatedCounter(target: number, duration = 2000) {
-  const current = ref(0)
-  let frame: number
-  let start: number
+import BrandLogo from '../components/BrandLogo.vue'
+import AppIcon from '../components/AppIcon.vue'
 
-  function animate(timestamp: number) {
-    if (!start) start = timestamp
-    const progress = Math.min((timestamp - start) / duration, 1)
-    current.value = Math.floor(progress * target)
-    if (progress < 1) {
-      frame = requestAnimationFrame(animate)
-    }
-  }
-
-  onMounted(() => {
-    frame = requestAnimationFrame(animate)
-  })
-  onUnmounted(() => cancelAnimationFrame(frame))
-
-  return current
-}
-
-const usersCount = useAnimatedCounter(12480)
-const serversCount = useAnimatedCounter(48)
-const uptimeCount = useAnimatedCounter(99)
-const dataPoints = useAnimatedCounter(1200000, 2500)
-const { t } = useLocale()
-
-// Simulated live chart data
-const chartBars = ref<number[]>([])
-let chartInterval: ReturnType<typeof setInterval>
-
-function generateBars() {
-  chartBars.value = Array.from({ length: 24 }, () => 20 + Math.random() * 80)
-}
+const { t, locale } = useLocale()
+const homePath = computed(() => publicPath(locale.value === 'en' ? 'en' : 'es'))
+const motionPaused = ref(false)
+const mounted = ref(false)
+const motionPreference = useMediaQuery('(prefers-reduced-motion: reduce)')
+const reducedMotion = computed(() => mounted.value && motionPreference.value)
+const activeScenario = ref('wifi')
+const scenarioKeys = ['wifi', 'travel', 'devices']
+const scenarioIcons = ['wifi', 'globe', 'devices']
+const faqKeys = ['vpn', 'browser', 'devices', 'source', 'start']
+const setupIcons = ['account', 'download', 'power']
+const connectionMode = ref<'desktop' | 'browser'>('desktop')
+const connectionKeys = ['traffic', 'where', 'start']
+const sectionNav = ref<ReturnType<typeof document.createElement> | null>(null)
+const activeSection = ref('')
+const nativeSectionTracking = ref(false)
+const navigationSections = ['features', 'trust', 'pricing', 'downloads']
+let stopSectionObserver: (() => void) | undefined
 
 onMounted(() => {
-  generateBars()
-  chartInterval = setInterval(generateBars, 3000)
+  mounted.value = true
+  selectedOS.value = detectOS()
+  const navigation = sectionNav.value
+  if (!navigation) return
+  if (
+    window.CSS.supports('scroll-target-group: auto') &&
+    window.CSS.supports('selector(:target-current)') &&
+    'onscrollend' in document
+  ) {
+    nativeSectionTracking.value = true
+    const syncSection = () => {
+      activeSection.value =
+        navigation.querySelector('a:target-current')?.getAttribute('href')?.slice(1) ?? ''
+    }
+    useEventListener(
+      window,
+      ['scrollend', 'hashchange', 'resize'],
+      () => window.requestAnimationFrame(syncSection),
+      { capture: true },
+    )
+    window.requestAnimationFrame(syncSection)
+    return
+  }
+  const observer = new window.IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) activeSection.value = entry.target.id
+      }
+    },
+    { rootMargin: '-20% 0px -55% 0px' },
+  )
+  for (const id of navigationSections) {
+    const section = document.getElementById(id)
+    if (section) observer.observe(section)
+  }
+  stopSectionObserver = () => observer.disconnect()
 })
-onUnmounted(() => clearInterval(chartInterval))
+onUnmounted(() => stopSectionObserver?.())
 
 // Mobile nav
 const mobileMenuOpen = ref(false)
+const mobileMenuToggle = ref<{ focus: () => void } | null>(null)
+
+function closeMobileMenu() {
+  if (!mobileMenuOpen.value) return
+  mobileMenuOpen.value = false
+  mobileMenuToggle.value?.focus()
+}
 
 // Pricing toggle
 const annual = ref(true)
 
 const plans = computed(() => [
   {
+    id: 'free',
     name: t('landing.plans.free.name'),
     desc: t('landing.plans.free.desc'),
     monthlyPrice: 0,
@@ -69,6 +99,7 @@ const plans = computed(() => [
     highlighted: false,
   },
   {
+    id: 'pro',
     name: t('landing.plans.pro.name'),
     desc: t('landing.plans.pro.desc'),
     monthlyPrice: 5.99,
@@ -85,6 +116,7 @@ const plans = computed(() => [
     highlighted: true,
   },
   {
+    id: 'business',
     name: t('landing.plans.business.name'),
     desc: t('landing.plans.business.desc'),
     monthlyPrice: 12.99,
@@ -107,7 +139,7 @@ const features = computed(() => [
   {
     title: t('landing.featureCards.wireguard.title'),
     desc: t('landing.featureCards.wireguard.desc'),
-    icon: 'shield',
+    icon: 'wireguard',
   },
   {
     title: t('landing.featureCards.analytics.title'),
@@ -137,10 +169,26 @@ const features = computed(() => [
 ])
 
 const trustCards = computed(() => [
-  { key: 'openSource', title: t('landing.trustCards.openSource.title'), desc: t('landing.trustCards.openSource.desc') },
-  { key: 'zeroLog', title: t('landing.trustCards.zeroLog.title'), desc: t('landing.trustCards.zeroLog.desc') },
-  { key: 'wireguard', title: t('landing.trustCards.wireguard.title'), desc: t('landing.trustCards.wireguard.desc') },
-  { key: 'gdpr', title: t('landing.trustCards.gdpr.title'), desc: t('landing.trustCards.gdpr.desc') },
+  {
+    key: 'openSource',
+    title: t('landing.trustCards.openSource.title'),
+    desc: t('landing.trustCards.openSource.desc'),
+  },
+  {
+    key: 'zeroLog',
+    title: t('landing.trustCards.zeroLog.title'),
+    desc: t('landing.trustCards.zeroLog.desc'),
+  },
+  {
+    key: 'wireguard',
+    title: t('landing.trustCards.wireguard.title'),
+    desc: t('landing.trustCards.wireguard.desc'),
+  },
+  {
+    key: 'gdpr',
+    title: t('landing.trustCards.gdpr.title'),
+    desc: t('landing.trustCards.gdpr.desc'),
+  },
 ])
 
 // Desktop client download: OS tabs with auto-detection
@@ -155,529 +203,614 @@ function detectOS(): DesktopOS {
   return 'linux'
 }
 
-const selectedOS = ref<DesktopOS>(detectOS())
+const selectedOS = ref<DesktopOS>('linux')
 
-const DESKTOP_RELEASES_URL = 'https://github.com/astian/midorivpn-desktop/releases/latest'
+const DESKTOP_RELEASES_URL = 'https://github.com/goastian/midori-vpn-desktop/releases/latest'
 
-const desktopDownloads = computed<Record<DesktopOS, { label: string; ext: string; url: string }[]>>(() => ({
-  linux: [
-    { label: 'AppImage', ext: '.AppImage', url: DESKTOP_RELEASES_URL },
-    { label: 'Debian / Ubuntu', ext: '.deb', url: DESKTOP_RELEASES_URL },
-    { label: 'Fedora / RHEL', ext: '.rpm', url: DESKTOP_RELEASES_URL },
-    { label: 'openSUSE / SUSE', ext: '.rpm', url: DESKTOP_RELEASES_URL },
-  ],
-  windows: [
-    { label: 'Installer', ext: '.msi', url: DESKTOP_RELEASES_URL },
-    { label: 'Setup', ext: '.exe', url: DESKTOP_RELEASES_URL },
-  ],
-  macos: [
-    { label: 'macOS', ext: '.dmg', url: DESKTOP_RELEASES_URL },
-  ],
-}))
+const desktopDownloads = computed<Record<DesktopOS, { label: string; ext: string; url: string }[]>>(
+  () => ({
+    linux: [
+      { label: 'AppImage', ext: '.AppImage', url: DESKTOP_RELEASES_URL },
+      { label: 'Debian / Ubuntu', ext: '.deb', url: DESKTOP_RELEASES_URL },
+      { label: 'Fedora / RHEL', ext: '.rpm', url: DESKTOP_RELEASES_URL },
+      { label: 'openSUSE / SUSE', ext: '.rpm', url: DESKTOP_RELEASES_URL },
+    ],
+    windows: [
+      { label: 'Installer', ext: '.msi', url: DESKTOP_RELEASES_URL },
+      { label: 'Setup', ext: '.exe', url: DESKTOP_RELEASES_URL },
+    ],
+    macos: [{ label: 'macOS', ext: '.dmg', url: DESKTOP_RELEASES_URL }],
+  }),
+)
 
 const osTabs = computed<{ key: DesktopOS; label: string }[]>(() => [
   { key: 'linux', label: t('landing.osLinux') },
   { key: 'windows', label: t('landing.osWindows') },
   { key: 'macos', label: t('landing.osMacOS') },
 ])
-
-function formatNumber(n: number): string {
-  if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M'
-  if (n >= 1000) return (n / 1000).toFixed(1) + 'K'
-  return n.toString()
-}
-
-function scrollTo(id: string) {
-  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
-  mobileMenuOpen.value = false
-}
 </script>
 
 <template>
-  <div class="min-h-screen bg-gray-900 text-gray-100 overflow-x-hidden">
+  <div
+    class="vpn-landing"
+    :class="{ 'motion-paused': motionPaused || reducedMotion }"
+    @keydown.esc="closeMobileMenu"
+  >
+    <a href="#main-content" class="skip-link">{{ t('landing.skipContent') }}</a>
+    <header class="site-header">
+      <nav class="site-nav" :aria-label="t('nav.general')">
+        <div class="site-brands">
+          <a class="astian-brand" href="https://astian.org" aria-label="Astian">
+            <img src="/brand/astian-logo.webp" width="246" height="54" alt="Astian" />
+          </a>
+          <span class="brand-divider" aria-hidden="true"></span>
+          <router-link :to="homePath" aria-label="MidoriVPN"><BrandLogo /></router-link>
+        </div>
+        <div
+          ref="sectionNav"
+          class="desktop-links"
+          :class="{ 'uses-fallback': !nativeSectionTracking }"
+        >
+          <a
+            href="#features"
+            :aria-current="activeSection === 'features' ? 'location' : undefined"
+            >{{ t('landing.featuresNav') }}</a
+          >
+          <a href="#trust" :aria-current="activeSection === 'trust' ? 'location' : undefined">{{
+            t('landing.securityNav')
+          }}</a>
+          <a href="#pricing" :aria-current="activeSection === 'pricing' ? 'location' : undefined">{{
+            t('landing.pricingNav')
+          }}</a>
+          <a
+            href="#downloads"
+            :aria-current="activeSection === 'downloads' ? 'location' : undefined"
+            >{{ t('landing.footerDownload') }}</a
+          >
+        </div>
+        <div class="desktop-actions">
+          <LanguageSelector public-site />
+          <router-link to="/login" class="nav-login">{{ t('landing.login') }}</router-link>
+          <router-link to="/login" class="vpn-button vpn-button-small">{{
+            t('landing.getStarted')
+          }}</router-link>
+        </div>
+        <button
+          ref="mobileMenuToggle"
+          class="mobile-menu-toggle"
+          :aria-label="mobileMenuOpen ? t('nav.closeMenu') : t('nav.openMenu')"
+          :aria-expanded="mobileMenuOpen"
+          aria-controls="landing-menu"
+          @click="mobileMenuOpen = !mobileMenuOpen"
+        >
+          <AppIcon :name="mobileMenuOpen ? 'close' : 'menu'" />
+        </button>
+      </nav>
+      <div v-if="mobileMenuOpen" id="landing-menu" class="mobile-site-menu">
+        <a href="#features" @click="mobileMenuOpen = false">{{ t('landing.featuresNav') }}</a>
+        <a href="#pricing" @click="mobileMenuOpen = false">{{ t('landing.pricingNav') }}</a>
+        <a href="#trust" @click="mobileMenuOpen = false">{{ t('landing.securityNav') }}</a>
+        <a href="#downloads" @click="mobileMenuOpen = false">{{ t('landing.footerDownload') }}</a>
+        <LanguageSelector public-site />
+        <router-link to="/login" class="vpn-button">{{ t('landing.login') }}</router-link>
+      </div>
+    </header>
 
-    <!-- ═══════════════════════ NAVBAR ═══════════════════════ -->
-    <nav class="fixed top-0 inset-x-0 z-50 bg-gray-900/80 backdrop-blur-lg border-b border-gray-800">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex items-center justify-between h-16">
-          <!-- Logo -->
-          <div class="flex items-center gap-2">
-            <div class="w-8 h-8 rounded-lg bg-midori-500 flex items-center justify-center">
-              <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-              </svg>
+    <main id="main-content" tabindex="-1">
+      <section class="vpn-hero">
+        <div class="hero-layout vpn-wrap">
+          <div class="hero-copy">
+            <p class="eyebrow hero-eyebrow">
+              {{ t('landing.heroEyebrow') }}
+            </p>
+            <h1>
+              {{ t('landing.newHeroTitle') }}<br />{{ ' '
+              }}<strong>{{ t('landing.newHeroAccent') }}</strong>
+            </h1>
+            <p class="hero-description">{{ t('landing.newHeroDescription') }}</p>
+            <div class="hero-actions">
+              <router-link to="/login" class="vpn-button"
+                >{{ t('landing.heroPrimary') }}<AppIcon name="arrow"
+              /></router-link>
+              <a href="#downloads" class="hero-secondary"
+                >{{ t('landing.downloadApp') }}<AppIcon name="download"
+              /></a>
             </div>
-            <span class="text-xl font-bold tracking-tight">{{ t('common.appName') }}</span>
+            <p class="hero-note">{{ t('landing.heroNote') }}</p>
+            <div class="hero-platforms" role="group" :aria-label="t('landing.operatingSystem')">
+              <span><AppIcon name="linux" />Linux</span
+              ><span><AppIcon name="windows" />Windows</span
+              ><span><AppIcon name="apple" />macOS</span>
+            </div>
           </div>
-
-          <!-- Desktop links -->
-          <div class="hidden md:flex items-center gap-8">
-            <button @click="scrollTo('features')" class="text-sm font-medium text-gray-400 hover:text-white transition-colors">{{ t('landing.featuresNav') }}</button>
-            <button @click="scrollTo('pricing')" class="text-sm font-medium text-gray-400 hover:text-white transition-colors">{{ t('landing.pricingNav') }}</button>
-            <button @click="scrollTo('trust')" class="text-sm font-medium text-gray-400 hover:text-white transition-colors">{{ t('landing.securityNav') }}</button>
-            <LanguageSelector tone="dark" />
-            <router-link to="/dashboard" class="text-sm font-medium text-gray-400 hover:text-white transition-colors">{{ t('landing.login') }}</router-link>
-            <router-link to="/dashboard" class="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-midori-500 rounded-lg hover:bg-midori-600 transition-colors shadow-sm">
-              {{ t('landing.getStarted') }}
-            </router-link>
+          <figure class="hero-visual">
+            <div class="hero-product-stage">
+              <div class="hero-product-window">
+                <picture>
+                  <source
+                    type="image/webp"
+                    srcset="
+                      /product/midorivpn-extension-330.webp 330w,
+                      /product/midorivpn-extension-660.webp 660w
+                    "
+                    sizes="(max-width: 600px) 270px, 330px"
+                  />
+                  <img
+                    src="/product/midorivpn-extension.png"
+                    width="660"
+                    height="920"
+                    :alt="t('landing.extensionCaptureAlt')"
+                    decoding="async"
+                    fetchpriority="high"
+                  />
+                </picture>
+              </div>
+            </div>
+            <figcaption>{{ t('landing.extensionCaptureCaption') }}</figcaption>
+          </figure>
+        </div>
+        <div class="hero-principles vpn-wrap">
+          <div>
+            <AppIcon name="code" /><span
+              ><strong>{{ t('landing.principleSource') }}</strong
+              >{{ t('landing.principleSourceDetail') }}</span
+            >
           </div>
-
-          <!-- Mobile menu button -->
-          <button @click="mobileMenuOpen = !mobileMenuOpen" class="md:hidden p-2 rounded-lg hover:bg-gray-800 text-gray-300">
-            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path v-if="!mobileMenuOpen" stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-              <path v-else stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
+          <div>
+            <AppIcon name="wireguard" /><span
+              ><strong>{{ t('landing.principleProtocol') }}</strong
+              >{{ t('landing.principleProtocolDetail') }}</span
+            >
+          </div>
+          <div>
+            <AppIcon name="devices" /><span
+              ><strong>{{ t('landing.principleDevices') }}</strong
+              >{{ t('landing.principleDevicesDetail') }}</span
+            >
+          </div>
+        </div>
+        <div class="hero-bottom vpn-wrap">
+          <a href="#everyday">{{ t('landing.scrollExplore') }}<AppIcon name="arrow-down" /></a
+          ><button class="motion-control" @click="motionPaused = !motionPaused">
+            <AppIcon :name="motionPaused ? 'play' : 'pause'" />{{
+              t(motionPaused ? 'landing.resumeMotion' : 'landing.pauseMotion')
+            }}
           </button>
         </div>
-      </div>
+      </section>
 
-      <!-- Mobile menu -->
-      <Transition
-        enter-active-class="transition duration-200 ease-out"
-        enter-from-class="opacity-0 -translate-y-2"
-        enter-to-class="opacity-100 translate-y-0"
-        leave-active-class="transition duration-150 ease-in"
-        leave-from-class="opacity-100 translate-y-0"
-        leave-to-class="opacity-0 -translate-y-2"
-      >
-        <div v-if="mobileMenuOpen" class="md:hidden bg-gray-900 border-b border-gray-800 px-4 pb-4 space-y-2">
-          <LanguageSelector tone="dark" />
-          <button @click="scrollTo('features')" class="block w-full text-left px-3 py-2 text-sm font-medium text-gray-300 rounded-lg hover:bg-gray-800">{{ t('landing.featuresNav') }}</button>
-          <button @click="scrollTo('pricing')" class="block w-full text-left px-3 py-2 text-sm font-medium text-gray-300 rounded-lg hover:bg-gray-800">{{ t('landing.pricingNav') }}</button>
-          <button @click="scrollTo('trust')" class="block w-full text-left px-3 py-2 text-sm font-medium text-gray-300 rounded-lg hover:bg-gray-800">{{ t('landing.securityNav') }}</button>
-          <router-link to="/dashboard" class="block px-3 py-2 text-sm font-medium text-gray-300 rounded-lg hover:bg-gray-800">{{ t('landing.login') }}</router-link>
-          <router-link to="/dashboard" class="block text-center px-4 py-2 text-sm font-semibold text-white bg-midori-500 rounded-lg">{{ t('landing.getStarted') }}</router-link>
+      <section id="everyday" class="everyday-section vpn-section vpn-wrap">
+        <div class="section-heading" data-reveal>
+          <p class="eyebrow">{{ t('landing.everyday.eyebrow') }}</p>
+          <h2>{{ t('landing.everyday.title') }}</h2>
+          <p>{{ t('landing.everyday.description') }}</p>
         </div>
-      </Transition>
-    </nav>
-
-    <!-- ═══════════════════════ HERO ═══════════════════════ -->
-    <section class="relative pt-32 pb-20 sm:pt-40 sm:pb-28 overflow-hidden">
-      <!-- Background gradient -->
-      <div class="absolute inset-0 bg-gradient-to-b from-midori-950/30 via-gray-900 to-gray-900 -z-10"></div>
-      <div class="absolute top-20 -right-32 w-96 h-96 bg-midori-700/20 rounded-full blur-3xl -z-10"></div>
-      <div class="absolute top-40 -left-32 w-80 h-80 bg-midori-800/15 rounded-full blur-3xl -z-10"></div>
-
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
-          <!-- Left: Copy -->
-          <div>
-            <div class="inline-flex items-center gap-2 px-3 py-1 text-xs font-semibold text-midori-400 bg-midori-900/40 rounded-full mb-6">
-              <span class="w-1.5 h-1.5 rounded-full bg-midori-500 animate-pulse"></span>
-              {{ t('landing.heroBadge') }}
-            </div>
-
-            <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.1]">
-              {{ t('landing.heroTitleB') }}
-              <span class="text-midori-500">{{ t('landing.heroTitleAccent') }}</span>
-              {{ t('landing.heroTitleA') }}
-            </h1>
-
-            <p class="mt-6 text-lg sm:text-xl text-gray-400 max-w-lg leading-relaxed">
-              {{ t('landing.heroDescription') }}
-            </p>
-
-            <div class="mt-8 flex flex-col sm:flex-row gap-3">
-              <router-link to="/dashboard" class="inline-flex items-center justify-center px-6 py-3 text-base font-semibold text-white bg-midori-500 rounded-xl hover:bg-midori-600 transition-all shadow-lg shadow-midori-500/25 hover:shadow-midori-500/40">
-                {{ t('landing.heroPrimary') }}
-                <svg class="ml-2 w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" /></svg>
-              </router-link>
-              <button @click="scrollTo('features')" class="inline-flex items-center justify-center px-6 py-3 text-base font-semibold text-gray-300 bg-gray-800 border border-gray-700 rounded-xl hover:bg-gray-700 transition-all">
-                {{ t('landing.heroSecondary') }}
-              </button>
-            </div>
-
-            <!-- Stats row -->
-            <div class="mt-12 grid grid-cols-3 gap-6">
-              <div>
-                <p class="text-2xl sm:text-3xl font-bold text-white">{{ formatNumber(usersCount) }}</p>
-                <p class="text-sm text-gray-400 mt-1">{{ t('landing.activeUsers') }}</p>
-              </div>
-              <div>
-                <p class="text-2xl sm:text-3xl font-bold text-white">{{ serversCount }}+</p>
-                <p class="text-sm text-gray-400 mt-1">{{ t('landing.servers') }}</p>
-              </div>
-              <div>
-                <p class="text-2xl sm:text-3xl font-bold text-white">{{ uptimeCount }}.<span class="text-midori-500">9</span>%</p>
-                <p class="text-sm text-gray-400 mt-1">{{ t('landing.uptime') }}</p>
-              </div>
-            </div>
+        <div class="scenario-layout" data-reveal>
+          <div class="scenario-choices" role="group" :aria-label="t('landing.everyday.choose')">
+            <button
+              v-for="(key, index) in scenarioKeys"
+              :key="key"
+              :aria-pressed="activeScenario === key"
+              aria-controls="scenario-panel"
+              @click="activeScenario = key"
+            >
+              <AppIcon :name="scenarioIcons[index]" /><span
+                ><strong>{{ t(`landing.everyday.${key}.label`) }}</strong
+                ><span>{{ t(`landing.everyday.${key}.summary`) }}</span></span
+              ><AppIcon name="arrow" />
+            </button>
+            <a href="#downloads" class="vpn-text-link"
+              >{{ t('landing.downloadApp') }}<AppIcon name="arrow"
+            /></a>
           </div>
-
-          <!-- Right: Dashboard mockup -->
-          <div class="relative">
-            <div class="bg-white rounded-2xl shadow-2xl shadow-black/30 border border-gray-700/30 p-6 space-y-5">
-              <!-- Mock header -->
-              <div class="flex items-center justify-between">
+          <div id="scenario-panel" class="scenario-panel" aria-live="polite" aria-atomic="true">
+            <div :key="activeScenario" class="scenario-content">
+              <LandingArtwork :scene="activeScenario" />
+              <div class="scenario-caption">
+                <span class="section-index">0{{ scenarioKeys.indexOf(activeScenario) + 1 }}</span>
                 <div>
-                  <p class="text-sm font-semibold text-gray-900">{{ t('landing.networkTraffic') }}</p>
-                  <p class="text-xs text-gray-400 mt-0.5">{{ t('landing.last24h') }}</p>
+                  <h3>{{ t(`landing.everyday.${activeScenario}.title`) }}</h3>
+                  <p>{{ t(`landing.everyday.${activeScenario}.description`) }}</p>
                 </div>
-                <div class="flex items-center gap-1.5 px-2.5 py-1 bg-midori-50 rounded-lg">
-                  <span class="w-1.5 h-1.5 rounded-full bg-midori-500 animate-pulse"></span>
-                  <span class="text-xs font-semibold text-midori-700">{{ t('landing.live') }}</span>
-                </div>
-              </div>
-
-              <!-- Mock chart bars -->
-              <div class="flex items-end gap-1 h-40">
-                <div
-                  v-for="(bar, i) in chartBars"
-                  :key="i"
-                  class="flex-1 rounded-t-sm transition-all duration-1000 ease-in-out"
-                  :class="i >= 20 ? 'bg-midori-400' : 'bg-midori-200'"
-                  :style="{ height: bar + '%' }"
-                ></div>
-              </div>
-
-              <!-- Mock stats cards -->
-              <div class="grid grid-cols-3 gap-3">
-                <div class="bg-gray-50 rounded-xl p-3">
-                  <p class="text-xs text-gray-400 font-medium">{{ t('landing.bandwidth') }}</p>
-                  <p class="text-lg font-bold text-gray-900 mt-1">{{ formatNumber(dataPoints) }}</p>
-                  <p class="text-xs text-midori-600 font-medium mt-0.5">+12.3%</p>
-                </div>
-                <div class="bg-gray-50 rounded-xl p-3">
-                  <p class="text-xs text-gray-400 font-medium">{{ t('landing.latency') }}</p>
-                  <p class="text-lg font-bold text-gray-900 mt-1">14ms</p>
-                  <p class="text-xs text-midori-600 font-medium mt-0.5">-8.1%</p>
-                </div>
-                <div class="bg-gray-50 rounded-xl p-3">
-                  <p class="text-xs text-gray-400 font-medium">{{ t('common.peers') }}</p>
-                  <p class="text-lg font-bold text-gray-900 mt-1">2,481</p>
-                  <p class="text-xs text-midori-600 font-medium mt-0.5">+5.7%</p>
-                </div>
-              </div>
-            </div>
-
-            <!-- Floating card -->
-            <div class="absolute -bottom-4 -left-4 bg-white rounded-xl shadow-lg border border-gray-700/30 p-3 flex items-center gap-3">
-              <div class="w-9 h-9 rounded-lg bg-midori-100 flex items-center justify-center flex-shrink-0">
-                <svg class="w-5 h-5 text-midori-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                </svg>
-              </div>
-              <div>
-                <p class="text-xs font-semibold text-gray-900">{{ t('landing.encrypted') }}</p>
-                <p class="text-[10px] text-gray-400">WireGuard / AES-256</p>
               </div>
             </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- ═══════════════════════ FEATURES ═══════════════════════ -->
-    <section id="features" class="py-20 sm:py-28 bg-gray-800/50">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="text-center max-w-2xl mx-auto mb-16">
-          <p class="text-sm font-semibold text-midori-600 uppercase tracking-wide">{{ t('landing.featuresNav') }}</p>
-          <h2 class="mt-3 text-3xl sm:text-4xl font-extrabold tracking-tight">{{ t('landing.featuresTitle') }}</h2>
-          <p class="mt-4 text-lg text-gray-400">{{ t('landing.featuresSubtitle') }}</p>
+      <section id="features" class="vpn-section vpn-wrap" tabindex="-1">
+        <div class="section-heading" data-reveal>
+          <p class="eyebrow">{{ t('landing.featuresNav') }}</p>
+          <h2>{{ t('landing.newFeaturesTitle') }}</h2>
+          <p>{{ t('landing.newFeaturesDescription') }}</p>
         </div>
-
-        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
-          <div
-            v-for="f in features"
-            :key="f.title"
-            class="group bg-gray-800 rounded-2xl border border-gray-700 p-6 hover:shadow-lg hover:shadow-black/30 hover:border-midori-700 transition-all duration-300"
+        <div class="feature-grid">
+          <article
+            v-for="(feature, index) in features"
+            :key="feature.icon"
+            class="feature-tile"
+            :class="`feature-tile-${index}`"
+            data-reveal
           >
-            <!-- Icon -->
-            <div class="w-11 h-11 rounded-xl flex items-center justify-center mb-4 transition-colors duration-300"
-              :class="'bg-midori-900/40 text-midori-400 group-hover:bg-midori-500 group-hover:text-white'"
-            >
-              <!-- Shield -->
-              <svg v-if="f.icon === 'shield'" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-              </svg>
-              <!-- Chart -->
-              <svg v-else-if="f.icon === 'chart'" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-              </svg>
-              <!-- Globe -->
-              <svg v-else-if="f.icon === 'globe'" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <!-- Devices -->
-              <svg v-else-if="f.icon === 'devices'" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
-              </svg>
-              <!-- Lock -->
-              <svg v-else-if="f.icon === 'lock'" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-              </svg>
-              <!-- Mesh -->
-              <svg v-else-if="f.icon === 'mesh'" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 114 0 2 2 0 01-4 0zm12 0a2 2 0 114 0 2 2 0 01-4 0zM4 18a2 2 0 114 0 2 2 0 01-4 0zm12 0a2 2 0 114 0 2 2 0 01-4 0zM6 8v8m12-8v8M8 6h8M8 18h8" />
-              </svg>
+            <div class="feature-art" aria-hidden="true">
+              <template v-if="index === 1"
+                ><svg viewBox="0 0 360 160" class="feature-chart">
+                  <path class="chart-grid" d="M20 30h320M20 80h320M20 130h320" />
+                  <path
+                    class="chart-area"
+                    d="M20 130 60 113 95 118 130 70 168 83 205 45 240 65 278 24 320 38 340 12v140H20Z"
+                  />
+                  <path
+                    class="chart-line"
+                    d="m20 130 40-17 35 5 35-48 38 13 37-38 35 20 38-41 42 14 20-26"
+                  /></svg
+                ><span class="chart-label">{{ t('landing.activityPreview') }}</span></template
+              >
+              <LandingArtwork
+                v-else
+                :scene="['speed', 'devices', 'globe', 'devices', 'lock', 'mesh'][index]"
+              />
             </div>
+            <h3>{{ feature.title }}</h3>
+            <p>{{ feature.desc }}</p>
+          </article>
+        </div>
+      </section>
 
-            <h3 class="text-base font-semibold text-white">{{ f.title }}</h3>
-            <p class="mt-2 text-sm text-gray-500 leading-relaxed">{{ f.desc }}</p>
+      <section id="connection-options" class="connection-section vpn-wrap" tabindex="-1">
+        <div class="section-heading" data-reveal>
+          <p class="eyebrow">{{ t('landing.connection.eyebrow') }}</p>
+          <h2>{{ t('landing.connection.title') }}</h2>
+          <p>{{ t('landing.connection.description') }}</p>
+        </div>
+        <div class="connection-layout" data-reveal>
+          <div class="connection-choice">
+            <fieldset class="connection-switch">
+              <legend>{{ t('landing.connection.choose') }}</legend>
+              <label for="connection-desktop"
+                ><input
+                  id="connection-desktop"
+                  v-model="connectionMode"
+                  type="radio"
+                  name="connection-mode"
+                  value="desktop"
+                /><AppIcon name="devices" /><span>{{
+                  t('landing.connection.desktop.name')
+                }}</span></label
+              >
+              <label for="connection-browser"
+                ><input
+                  id="connection-browser"
+                  v-model="connectionMode"
+                  type="radio"
+                  name="connection-mode"
+                  value="browser"
+                /><AppIcon name="globe" /><span>{{
+                  t('landing.connection.browser.name')
+                }}</span></label
+              >
+            </fieldset>
+            <div class="connection-details" aria-live="polite" aria-atomic="true">
+              <h3>{{ t(`landing.connection.${connectionMode}.title`) }}</h3>
+              <dl>
+                <div v-for="key in connectionKeys" :key="key">
+                  <dt>{{ t(`landing.connection.${key}`) }}</dt>
+                  <dd>{{ t(`landing.connection.${connectionMode}.${key}`) }}</dd>
+                </div>
+              </dl>
+              <a v-if="connectionMode === 'desktop'" href="#downloads" class="vpn-button"
+                >{{ t('landing.downloadApp') }}<AppIcon name="download"
+              /></a>
+              <a v-else href="https://astian.org/midori-vpn/" class="vpn-button"
+                >{{ t('landing.connection.browser.action') }}<AppIcon name="arrow"
+              /></a>
+            </div>
+          </div>
+          <div class="connection-preview" :class="`connection-preview-${connectionMode}`">
+            <p class="connection-preview-label">{{ t('landing.connection.scope') }}</p>
+            <div class="traffic-sources" aria-hidden="true">
+              <div class="traffic-source is-covered">
+                <AppIcon name="globe" /><span>{{ t('landing.connection.browserLabel') }}</span
+                ><span class="traffic-state"
+                  ><AppIcon name="check" />{{ t('landing.connection.included') }}</span
+                >
+              </div>
+              <div class="traffic-source" :class="{ 'is-covered': connectionMode === 'desktop' }">
+                <AppIcon name="devices" /><span>{{ t('landing.connection.appsLabel') }}</span
+                ><span class="traffic-state"
+                  ><AppIcon :name="connectionMode === 'desktop' ? 'check' : 'minus'" />{{
+                    t(
+                      connectionMode === 'desktop'
+                        ? 'landing.connection.included'
+                        : 'landing.connection.outside',
+                    )
+                  }}</span
+                >
+              </div>
+            </div>
+            <div class="traffic-destination" aria-hidden="true">
+              <AppIcon name="lock" /><span>MidoriVPN</span
+              ><span>{{
+                connectionMode === 'desktop' ? 'WireGuard' : t('landing.connection.browser.name')
+              }}</span>
+            </div>
+            <p class="connection-scope-note">
+              {{ t(`landing.connection.${connectionMode}.scope`) }}
+            </p>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- ═══════════════════════ PRICING ═══════════════════════ -->
-    <section id="pricing" class="py-20 sm:py-28">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="text-center max-w-2xl mx-auto mb-12">
-          <p class="text-sm font-semibold text-midori-600 uppercase tracking-wide">{{ t('landing.pricingNav') }}</p>
-          <h2 class="mt-3 text-3xl sm:text-4xl font-extrabold tracking-tight">{{ t('landing.pricingTitle') }}</h2>
-          <p class="mt-4 text-lg text-gray-400">{{ t('landing.pricingSubtitle') }}</p>
+      <section id="trust" class="trust-section vpn-section" tabindex="-1">
+        <div class="vpn-wrap trust-layout">
+          <div class="trust-story" data-reveal>
+            <p class="eyebrow">{{ t('landing.securityNav') }}</p>
+            <h2>{{ t('landing.newTrustTitle') }}</h2>
+            <p>{{ t('landing.newTrustDescription') }}</p>
+            <a
+              class="source-reference"
+              href="https://github.com/goastian/midori-vpn-core"
+              target="_blank"
+              rel="noopener noreferrer"
+              ><AppIcon name="code" /><span
+                ><strong>{{ t('landing.inspectCode') }}</strong
+                ><span>goastian / midori-vpn-core</span></span
+              ><AppIcon name="arrow"
+            /></a>
+          </div>
+          <div class="trust-list">
+            <article v-for="(card, index) in trustCards" :key="card.key" data-reveal>
+              <AppIcon :name="['code', 'lock', 'wireguard', 'globe'][index]" />
+              <div>
+                <h3>{{ card.title }}</h3>
+                <p>{{ card.desc }}</p>
+              </div>
+            </article>
+            <a href="https://astian.org/astian-privacy-policies/" class="vpn-text-link"
+              >{{ t('landing.readPrivacy') }}<AppIcon name="arrow"
+            /></a>
+          </div>
+        </div>
+      </section>
 
-          <!-- Annual/Monthly toggle -->
-          <div class="mt-8 inline-flex items-center gap-3 bg-gray-800 rounded-full p-1">
-            <button
-              @click="annual = false"
-              :class="!annual ? 'bg-gray-700 shadow-sm text-white' : 'text-gray-400'"
-              class="px-4 py-1.5 rounded-full text-sm font-medium transition-all"
-            >{{ t('landing.monthly') }}</button>
-            <button
-              @click="annual = true"
-              :class="annual ? 'bg-gray-700 shadow-sm text-white' : 'text-gray-400'"
-              class="px-4 py-1.5 rounded-full text-sm font-medium transition-all"
-            >
-              {{ t('landing.annual') }}
-              <span class="ml-1 text-xs font-semibold text-midori-600">-33%</span>
+      <section class="setup-section vpn-section vpn-wrap">
+        <div class="section-heading" data-reveal>
+          <p class="eyebrow">{{ t('landing.setup.eyebrow') }}</p>
+          <h2>{{ t('landing.setup.title') }}</h2>
+          <p>{{ t('landing.setup.description') }}</p>
+        </div>
+        <ol class="setup-steps" role="list">
+          <li v-for="(icon, index) in setupIcons" :key="icon" data-reveal>
+            <div class="setup-step-top">
+              <AppIcon :name="icon" /><span>0{{ index + 1 }}</span>
+            </div>
+            <h3>{{ t(`landing.setup.step${index + 1}.title`) }}</h3>
+            <p>{{ t(`landing.setup.step${index + 1}.description`) }}</p>
+          </li>
+        </ol>
+      </section>
+
+      <section id="pricing" class="vpn-section vpn-wrap" tabindex="-1">
+        <div class="section-heading" data-reveal>
+          <p class="eyebrow">{{ t('landing.pricingNav') }}</p>
+          <h2>{{ t('landing.pricingTitle') }}</h2>
+          <p>{{ t('landing.pricingSubtitle') }}</p>
+          <div class="billing-toggle" role="group" :aria-label="t('landing.billingPeriod')">
+            <button :aria-pressed="!annual" @click="annual = false">
+              {{ t('landing.monthly') }}
+            </button>
+            <button :aria-pressed="annual" @click="annual = true">
+              {{ t('landing.annual') }}<span>{{ t('landing.annualSaving') }}</span>
             </button>
           </div>
         </div>
-
-        <div class="grid md:grid-cols-3 gap-6 lg:gap-8 max-w-5xl mx-auto">
-          <div
+        <div class="pricing-grid">
+          <article
             v-for="plan in plans"
-            :key="plan.name"
-            class="relative rounded-2xl border p-6 lg:p-8 flex flex-col transition-all duration-300"
-            :class="plan.highlighted
-              ? 'border-midori-500 bg-gray-800 shadow-xl shadow-midori-900/30 scale-[1.02]'
-              : 'border-gray-700 bg-gray-800 hover:border-gray-600 hover:shadow-lg hover:shadow-black/20'"
+            :key="plan.id"
+            class="price-card"
+            :class="{ 'price-card-featured': plan.highlighted }"
+            data-reveal
           >
-            <!-- Popular badge -->
-            <div v-if="plan.highlighted" class="absolute -top-3 left-1/2 -translate-x-1/2">
-              <span class="inline-flex items-center px-3 py-1 text-xs font-bold text-white bg-midori-500 rounded-full shadow-sm">
-                {{ t('landing.mostPopular') }}
-              </span>
+            <div class="price-card-heading">
+              <h3>{{ plan.name }}</h3>
+              <span v-if="plan.highlighted" class="price-recommended">{{
+                t('landing.mostPopular')
+              }}</span>
             </div>
-
-            <div>
-              <h3 class="text-lg font-bold text-white">{{ plan.name }}</h3>
-              <p class="text-sm text-gray-400 mt-1">{{ plan.desc }}</p>
+            <p class="plan-description">{{ plan.desc }}</p>
+            <div class="plan-price">
+              <strong
+                >${{
+                  (annual ? plan.annualPrice : plan.monthlyPrice).toFixed(
+                    plan.monthlyPrice > 0 ? 2 : 0,
+                  )
+                }}</strong
+              ><span>{{
+                plan.monthlyPrice > 0 ? t('landing.perMonth') : t('landing.forever')
+              }}</span>
             </div>
-
-            <div class="mt-6 flex items-baseline gap-1">
-              <span class="text-4xl font-extrabold text-white">
-                ${{ annual ? plan.annualPrice : plan.monthlyPrice }}
-              </span>
-              <span v-if="plan.monthlyPrice > 0" class="text-sm text-gray-400">{{ t('landing.perMonth') }}</span>
-              <span v-else class="text-sm text-gray-400">{{ t('landing.forever') }}</span>
-            </div>
-
-            <ul class="mt-6 space-y-3 flex-1">
-              <li v-for="feat in plan.features" :key="feat" class="flex items-start gap-2.5 text-sm text-gray-300">
-                <svg class="w-4 h-4 text-midori-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                </svg>
-                {{ feat }}
+            <p class="billing-note">
+              {{
+                plan.monthlyPrice > 0
+                  ? annual
+                    ? t('landing.billedAnnually', { total: (plan.annualPrice * 12).toFixed(2) })
+                    : t('landing.billedMonthly')
+                  : t('landing.freePlanNote')
+              }}
+            </p>
+            <router-link
+              v-if="plan.id !== 'business'"
+              to="/login"
+              class="vpn-button"
+              :class="{ 'vpn-button-outline': !plan.highlighted }"
+              >{{ plan.cta }}</router-link
+            >
+            <a v-else href="https://astian.org/contact/" class="vpn-button vpn-button-outline">{{
+              plan.cta
+            }}</a>
+            <ul role="list">
+              <li v-for="feature in plan.features" :key="feature">
+                <AppIcon name="check" />{{ feature }}
               </li>
             </ul>
+          </article>
+        </div>
+      </section>
 
-            <router-link
-              to="/dashboard"
-              class="mt-8 block text-center px-5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200"
-              :class="plan.highlighted
-                ? 'bg-midori-500 text-white hover:bg-midori-600 shadow-lg shadow-midori-500/25'
-                : 'bg-gray-700 text-white hover:bg-gray-600'"
+      <section id="downloads" class="downloads-section vpn-wrap" tabindex="-1" data-reveal>
+        <div class="download-copy">
+          <p class="eyebrow">{{ t('landing.yourDevices') }}</p>
+          <h2>{{ t('landing.downloadTitle') }}</h2>
+          <p>{{ t('landing.downloadSubtitle') }}</p>
+          <a
+            href="https://github.com/goastian/midori-vpn-desktop/releases"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="vpn-text-link"
+            >{{ t('landing.allReleases') }}</a
+          >
+          <div class="download-device-art" aria-hidden="true">
+            <AppIcon name="devices" /><span>Linux · Windows · macOS</span>
+          </div>
+        </div>
+        <div class="download-options">
+          <div class="os-tabs" role="group" :aria-label="t('landing.operatingSystem')">
+            <button
+              v-for="tab in osTabs"
+              :key="tab.key"
+              :aria-pressed="selectedOS === tab.key"
+              @click="selectedOS = tab.key"
             >
-              {{ plan.cta }}
-            </router-link>
+              <AppIcon :name="{ linux: 'linux', windows: 'windows', macos: 'apple' }[tab.key]" />{{
+                tab.label
+              }}
+            </button>
+          </div>
+          <div class="download-files" aria-live="polite">
+            <a
+              v-for="option in desktopDownloads[selectedOS]"
+              :key="option.label"
+              :href="option.url"
+              target="_blank"
+              rel="noopener noreferrer"
+              ><span
+                ><strong>{{ option.label }}</strong
+                ><span>{{ option.ext }}</span></span
+              ><AppIcon name="download"
+            /></a>
+          </div>
+          <p class="download-note">{{ t('landing.downloadReleaseNote') }}</p>
+        </div>
+      </section>
+
+      <section id="help" class="help-section vpn-wrap" data-reveal>
+        <div class="help-copy">
+          <p class="eyebrow">{{ t('landing.help.eyebrow') }}</p>
+          <h2>{{ t('landing.help.title') }}</h2>
+          <p>{{ t('landing.help.description') }}</p>
+          <a href="#questions" class="vpn-text-link"
+            >{{ t('landing.help.questions') }}<AppIcon name="arrow-down"
+          /></a>
+        </div>
+        <div class="help-options">
+          <a href="https://astian.org/contact/"
+            ><AppIcon name="support" /><span
+              ><strong>{{ t('landing.help.contactTitle') }}</strong
+              ><span>{{ t('landing.help.contactDescription') }}</span></span
+            ><AppIcon name="arrow"
+          /></a>
+          <a
+            href="https://github.com/goastian/midori-vpn-core/issues"
+            target="_blank"
+            rel="noopener noreferrer"
+            ><AppIcon name="code" /><span
+              ><strong>{{ t('landing.help.issueTitle') }}</strong
+              ><span>{{ t('landing.help.issueDescription') }}</span></span
+            ><AppIcon name="arrow"
+          /></a>
+        </div>
+      </section>
+
+      <section
+        id="questions"
+        class="faq-section vpn-section vpn-wrap"
+        aria-labelledby="faq-heading"
+      >
+        <div class="faq-heading" data-reveal>
+          <p class="eyebrow">{{ t('landing.faq.eyebrow') }}</p>
+          <h2 id="faq-heading">{{ t('landing.faq.title') }}</h2>
+          <p>{{ t('landing.faq.description') }}</p>
+          <a href="https://astian.org/contact/" class="vpn-text-link"
+            >{{ t('landing.faq.contact') }}<AppIcon name="arrow"
+          /></a>
+        </div>
+        <div class="faq-list" data-reveal>
+          <details v-for="key in faqKeys" :key="key">
+            <summary>{{ t(`landing.faq.${key}.question`) }}<AppIcon name="plus" /></summary>
+            <p>{{ t(`landing.faq.${key}.answer`) }}</p>
+          </details>
+        </div>
+      </section>
+
+      <section class="final-section vpn-section" data-reveal>
+        <div class="final-layout vpn-wrap">
+          <div class="final-copy">
+            <h2>{{ t('landing.newCtaTitle') }}</h2>
+            <p>{{ t('landing.newCtaDescription') }}</p>
+          </div>
+          <div class="final-actions">
+            <a href="#downloads" class="vpn-button"
+              >{{ t('landing.downloadApp') }}<AppIcon name="download"
+            /></a>
+            <router-link to="/login" class="final-login"
+              >{{ t('landing.signInAstian') }}<AppIcon name="arrow"
+            /></router-link>
           </div>
         </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="vpn-wrap footer-main">
+        <div class="footer-brand">
+          <router-link :to="homePath" aria-label="MidoriVPN"><BrandLogo /></router-link>
+          <p>{{ t('landing.footerDescription') }}</p>
+        </div>
+        <nav :aria-label="t('landing.footerProduct')">
+          <a href="#features">{{ t('landing.featuresNav') }}</a
+          ><a href="#downloads">{{ t('landing.footerDownload') }}</a
+          ><a
+            href="https://github.com/goastian/midori-vpn-core"
+            target="_blank"
+            rel="noopener noreferrer"
+            >GitHub</a
+          >
+        </nav>
+        <nav :aria-label="t('landing.footerLegal')">
+          <a href="https://astian.org/astian-privacy-policies/">{{ t('landing.footerPrivacy') }}</a
+          ><a href="https://astian.org/terms-conditions/">{{ t('landing.footerTerms') }}</a
+          ><a href="https://astian.org/contact/">{{ t('landing.footerContact') }}</a>
+        </nav>
       </div>
-    </section>
-
-    <!-- ═══════════════════════ TRUST / SECURITY ═══════════════════════ -->
-    <section id="trust" class="py-20 sm:py-28 bg-gray-800/50">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="text-center max-w-2xl mx-auto mb-16">
-          <p class="text-sm font-semibold text-midori-600 uppercase tracking-wide">{{ t('landing.securityNav') }}</p>
-          <h2 class="mt-3 text-3xl sm:text-4xl font-extrabold tracking-tight">{{ t('landing.trustTitle') }}</h2>
-          <p class="mt-4 text-lg text-gray-400">{{ t('landing.trustSubtitle') }}</p>
-        </div>
-
-        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          <div v-for="card in trustCards" :key="card.key" class="bg-gray-800 rounded-2xl border border-gray-700 p-6 text-center hover:shadow-lg hover:shadow-black/20 transition-shadow">
-            <div class="w-12 h-12 mx-auto rounded-xl bg-midori-900/40 flex items-center justify-center mb-4">
-              <svg v-if="card.key === 'openSource'" class="w-6 h-6 text-midori-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
-              </svg>
-              <svg v-else-if="card.key === 'zeroLog'" class="w-6 h-6 text-midori-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-              </svg>
-              <svg v-else-if="card.key === 'wireguard'" class="w-6 h-6 text-midori-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-              </svg>
-              <svg v-else class="w-6 h-6 text-midori-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-            <h3 class="text-sm font-bold text-white">{{ card.title }}</h3>
-            <p class="text-xs text-gray-500 mt-1.5 leading-relaxed">{{ card.desc }}</p>
-          </div>
-        </div>
-
-        <!-- Desktop client download with OS tabs -->
-        <div class="mt-16">
-          <div class="text-center">
-            <h3 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-              {{ t('landing.downloadTitle') }}
-            </h3>
-            <p class="mt-3 text-sm sm:text-base text-gray-400 max-w-xl mx-auto">
-              {{ t('landing.downloadSubtitle') }}
-            </p>
-          </div>
-
-          <div class="mt-8 max-w-3xl mx-auto">
-            <!-- Tabs -->
-            <div role="tablist" class="flex items-center justify-center gap-2 p-1 bg-gray-800/60 border border-gray-700 rounded-xl w-fit mx-auto">
-              <button
-                v-for="tab in osTabs"
-                :key="tab.key"
-                role="tab"
-                :aria-selected="selectedOS === tab.key"
-                @click="selectedOS = tab.key"
-                class="px-4 py-2 text-sm font-semibold rounded-lg transition-colors"
-                :class="selectedOS === tab.key
-                  ? 'bg-midori-500 text-white shadow'
-                  : 'text-gray-300 hover:text-white hover:bg-gray-700/60'"
-              >
-                <span class="inline-flex items-center gap-2">
-                  <svg v-if="tab.key === 'linux'" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <path d="M12 2C8.5 2 7 5 7 8c0 1.5.4 2.8 1 3.7-.7.6-1.4 1.6-2.1 3-.7 1.6-2.5 2-2.7 3.4-.2 1.1.7 1.6 1.8 1.4 1.1-.2 1.3.4 2 1.3.6.8 2.1 1.2 4 1.2s3.4-.4 4-1.2c.7-.9.9-1.5 2-1.3 1.1.2 2-.3 1.8-1.4-.2-1.4-2-1.8-2.7-3.4-.7-1.4-1.4-2.4-2.1-3 .6-.9 1-2.2 1-3.7 0-3-1.5-6-5-6zm-1.5 4.5c.4 0 .7.4.7 1s-.3 1-.7 1-.7-.4-.7-1 .3-1 .7-1zm3 0c.4 0 .7.4.7 1s-.3 1-.7 1-.7-.4-.7-1 .3-1 .7-1z"/>
-                  </svg>
-                  <svg v-else-if="tab.key === 'windows'" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <path d="M3 5.5L11 4.3v7.2H3V5.5zm0 13L11 19.7v-7.2H3v6zm9-14.4L22 3v9h-10V4.1zm0 9.4h10v9l-10-1.4v-7.6z"/>
-                  </svg>
-                  <svg v-else class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <path d="M16.5 12.5c0-2.5 2-3.7 2.1-3.8-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3.1 2.5 1.2-.1 1.7-.8 3.2-.8s1.9.8 3.2.8c1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8-.1-.1-2.5-1-2.7-3.9zM14.2 5.4c.7-.8 1.1-2 1-3.2-1 .1-2.2.7-2.9 1.5-.7.7-1.2 1.9-1.1 3.1 1.1.1 2.3-.6 3-1.4z"/>
-                  </svg>
-                  {{ tab.label }}
-                </span>
-              </button>
-            </div>
-
-            <!-- Download options -->
-            <div class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <a
-                v-for="option in desktopDownloads[selectedOS]"
-                :key="option.ext"
-                :href="option.url"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="group flex items-center justify-between gap-4 p-4 bg-gray-800/60 border border-gray-700 rounded-xl hover:bg-gray-800 hover:border-midori-500/60 transition-all"
-              >
-                <div class="min-w-0">
-                  <p class="text-sm font-semibold text-white truncate">{{ option.label }}</p>
-                  <p class="text-xs text-gray-400 mt-0.5">{{ option.ext }}</p>
-                </div>
-                <span class="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-midori-500/15 text-midori-400 group-hover:bg-midori-500 group-hover:text-white transition-colors">
-                  <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4" />
-                  </svg>
-                </span>
-              </a>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ═══════════════════════ CTA ═══════════════════════ -->
-    <section class="py-20 sm:py-28">
-      <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-        <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight">
-          {{ t('landing.ctaTitle') }}
-        </h2>
-        <p class="mt-4 text-lg text-gray-400 max-w-xl mx-auto">
-          {{ t('landing.ctaSubtitle') }}
-        </p>
-        <div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
-          <router-link to="/dashboard" class="inline-flex items-center px-8 py-3.5 text-base font-semibold text-white bg-midori-500 rounded-xl hover:bg-midori-600 transition-all shadow-lg shadow-midori-500/25 hover:shadow-midori-500/40">
-            {{ t('landing.ctaPrimary') }}
-            <svg class="ml-2 w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" /></svg>
-          </router-link>
-          <a href="https://github.com/goastian/midori-vpn-core" target="_blank" rel="noopener noreferrer" class="inline-flex items-center px-6 py-3.5 text-base font-semibold text-gray-300 bg-gray-800 border border-gray-700 rounded-xl hover:bg-gray-700 transition-all">
-            <svg class="mr-2 w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0112 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/></svg>
-            {{ t('landing.ctaSecondary') }}
-          </a>
-        </div>
-      </div>
-    </section>
-
-    <!-- ═══════════════════════ FOOTER ═══════════════════════ -->
-    <footer class="border-t border-gray-800 bg-gray-950">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-8">
-          <!-- Brand -->
-          <div class="lg:col-span-1">
-            <div class="flex items-center gap-2 mb-4">
-              <div class="w-7 h-7 rounded-lg bg-midori-500 flex items-center justify-center">
-                <svg class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                </svg>
-              </div>
-              <span class="text-lg font-bold">Midori<span class="text-midori-500">VPN</span></span>
-            </div>
-            <p class="text-sm text-gray-500 leading-relaxed">{{ t('landing.footerDescription') }}</p>
-          </div>
-
-          <!-- Product -->
-          <div>
-            <h4 class="text-xs font-semibold text-gray-100 uppercase tracking-wider mb-4">{{ t('landing.footerProduct') }}</h4>
-            <ul class="space-y-2.5">
-              <li><button @click="scrollTo('features')" class="text-sm text-gray-400 hover:text-white transition-colors">{{ t('landing.featuresNav') }}</button></li>
-              <li><button @click="scrollTo('pricing')" class="text-sm text-gray-400 hover:text-white transition-colors">{{ t('landing.pricingNav') }}</button></li>
-              <li><a href="#" class="text-sm text-gray-400 hover:text-white transition-colors">{{ t('landing.footerDownload') }}</a></li>
-              <li><a href="#" class="text-sm text-gray-400 hover:text-white transition-colors">{{ t('landing.footerChangelog') }}</a></li>
-            </ul>
-          </div>
-
-          <!-- Company -->
-          <div>
-            <h4 class="text-xs font-semibold text-gray-100 uppercase tracking-wider mb-4">{{ t('landing.footerCompany') }}</h4>
-            <ul class="space-y-2.5">
-              <li><a href="https://astian.org" target="_blank" rel="noopener noreferrer" class="text-sm text-gray-400 hover:text-white transition-colors">{{ t('landing.footerAbout') }}</a></li>
-              <li><a href="#" class="text-sm text-gray-400 hover:text-white transition-colors">{{ t('landing.footerBlog') }}</a></li>
-              <li><a href="#" class="text-sm text-gray-400 hover:text-white transition-colors">{{ t('landing.footerCareers') }}</a></li>
-              <li><a href="#" class="text-sm text-gray-400 hover:text-white transition-colors">{{ t('landing.footerContact') }}</a></li>
-            </ul>
-          </div>
-
-          <!-- Legal -->
-          <div>
-            <h4 class="text-xs font-semibold text-gray-100 uppercase tracking-wider mb-4">{{ t('landing.footerLegal') }}</h4>
-            <ul class="space-y-2.5">
-              <li><a href="#" class="text-sm text-gray-400 hover:text-white transition-colors">{{ t('landing.footerPrivacy') }}</a></li>
-              <li><a href="#" class="text-sm text-gray-400 hover:text-white transition-colors">{{ t('landing.footerTerms') }}</a></li>
-              <li><a href="#" class="text-sm text-gray-400 hover:text-white transition-colors">GDPR</a></li>
-            </ul>
-          </div>
-        </div>
-
-        <div class="mt-12 pt-8 border-t border-gray-800 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p class="text-xs text-gray-400">&copy; {{ new Date().getFullYear() }} Astian, Inc. {{ t('landing.footerRights') }}</p>
-          <div class="flex items-center gap-4">
-            <a href="https://github.com/goastian" target="_blank" rel="noopener noreferrer" class="text-gray-500 hover:text-gray-300 transition-colors">
-              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0112 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/></svg>
-            </a>
-            <a href="#" class="text-gray-500 hover:text-gray-300 transition-colors">
-              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
-            </a>
-          </div>
-        </div>
+      <div class="vpn-wrap footer-bottom">
+        <p>&copy; {{ new Date().getFullYear() }} Astian. {{ t('landing.footerRights') }}</p>
+        <nav aria-label="Languages" class="flex gap-4">
+          <a href="/" hreflang="es" lang="es" :aria-current="locale === 'es' ? 'page' : undefined"
+            >Español</a
+          >
+          <a
+            href="/en/"
+            hreflang="en"
+            lang="en"
+            :aria-current="locale === 'en' ? 'page' : undefined"
+            >English</a
+          >
+        </nav>
+        <LanguageSelector public-site />
       </div>
     </footer>
   </div>
 </template>
+
+<style src="../assets/landing.css"></style>

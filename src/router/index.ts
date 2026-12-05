@@ -1,5 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { setLocale } from '../lib/i18n'
+import { applyRouteMetadata, localeFromPath } from '../lib/seo'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -11,9 +13,15 @@ const router = createRouter({
       meta: { public: true, fullPage: true },
     },
     {
+      path: '/en/',
+      name: 'landing-en',
+      component: () => import('../views/LandingView.vue'),
+      meta: { public: true, fullPage: true },
+    },
+    {
       path: '/login',
       name: 'login',
-      redirect: '/dashboard',
+      component: () => import('../views/LandingView.vue'),
       meta: { public: true, fullPage: true },
     },
     {
@@ -85,15 +93,19 @@ const router = createRouter({
     },
     {
       path: '/:pathMatch(.*)*',
-      redirect: '/',
+      name: 'not-found',
+      component: () => import('../views/NotFoundView.vue'),
+      meta: { public: true, fullPage: true },
     },
   ],
 })
 
 // Auth-only routes that should redirect authenticated users to the dashboard.
-const REDIRECT_IF_AUTHED = new Set<string | symbol>(['login', 'landing'])
+const REDIRECT_IF_AUTHED = new Set<string | symbol>(['login', 'landing', 'landing-en'])
 
 router.beforeEach(async (to) => {
+  const publicLocale = localeFromPath(to.path)
+  if (publicLocale) setLocale(publicLocale)
   const auth = useAuthStore()
 
   // Always resolve the session before making any routing decision.
@@ -133,5 +145,7 @@ router.beforeEach(async (to) => {
     }
   }
 })
+
+router.afterEach((to) => applyRouteMetadata(to.path))
 
 export default router
