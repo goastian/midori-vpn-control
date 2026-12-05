@@ -1,0 +1,187 @@
+import assert from 'node:assert/strict'
+import { mkdir, writeFile } from 'node:fs/promises'
+
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
+const base = process.argv[2] || 'http://127.0.0.1:4183'
+const output = process.argv[3] || 'seo/latest-verification'
+await mkdir(`${output}/screenshots`, { recursive: true })
+const browser = await chromium.launch({ headless: true })
+const results = { pages: [], routes: [], errors: [] }
+try {
+  for (const [locale, path] of [
+    ['es', '/'],
+    ['en', '/en/'],
+  ]) {
+    const noJS = await browser.newContext({ javaScriptEnabled: false })
+    const rawPage = await noJS.newPage()
+    const response = await rawPage.goto(base + path)
+    assert.equal(response.status(), 200)
+    assert.equal(await rawPage.locator('h1').count(), 1)
+    const text = await rawPage.locator('body').innerText()
+    assert.ok(text.split(/\s+/).length > 700, 'content must be available without JS')
+    assert.ok(text.includes('WireGuard'))
+    const canonical = await rawPage.locator('link[rel="canonical"]').getAttribute('href')
+    assert.equal(canonical, `https://vpn.astian.org${path}`)
+    assert.equal(await rawPage.locator('html').getAttribute('lang'), locale)
+    assert.equal(await rawPage.locator('link[rel="alternate"][hreflang]').count(), 3)
+    const graph = JSON.parse(
+      await rawPage.locator('script[type="application/ld+json"]').textContent(),
+    )
+    assert.equal(graph['@graph'].length, 5)
+    const initialTitle = await rawPage.title()
+    await writeFile(`${output}/homepage-${locale}.html`, await response.text())
+    await writeFile(`${output}/no-javascript-${locale}.txt`, text)
+    await noJS.close()
+
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
+    const page = await context.newPage()
+    page.on('pageerror', (error) => results.errors.push(error.message))
+    page.on('console', (message) => {
+      if (/hydration/i.test(message.text())) results.errors.push(message.text())
+    })
+    await page.goto(base + path, { waitUntil: 'networkidle' })
+    await page.waitForTimeout(650)
+    assert.equal(await page.title(), initialTitle)
+    assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), canonical)
+    assert.equal(await page.locator('h1').count(), 1)
+    assert.match(await page.locator('h1').innerText(), /MidoriVPN/)
+    await page.locator('input[value="browser"]').check()
+    assert.ok(await page.locator('input[value="browser"]').isChecked())
+    const faq = page.locator('details').first()
+    await faq.locator('summary').click()
+    assert.equal(await faq.getAttribute('open'), '')
+    await faq.locator('summary').click()
+    await page.evaluate(() => window.scrollTo(0, 0))
+    const widths = []
+    for (const width of [320, 375, 768, 1024, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 1000 })
+      assert.ok(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        `overflow ${locale} ${width}`,
+      )
+      widths.push(width)
+      if (width === 375 || width === 1440) {
+        await page.screenshot({ path: `${output}/screenshots/${locale}-${width}.png` })
+      }
+    }
+    const images = await page.evaluate(() =>
+      Array.from(document.images, (image) => ({
+        src: image.currentSrc,
+        loaded: image.complete && image.naturalWidth > 0,
+      })),
+    )
+    assert.ok(
+      images.every((image) => image.loaded),
+      'all page images loaded',
+    )
+    const socialPath = await page.locator('meta[property="og:image"]').getAttribute('content')
+    const social = await page.request.get(base + new URL(socialPath).pathname)
+    assert.equal(social.status(), 200)
+    assert.match(social.headers()['content-type'], /image\/jpeg/)
+    await page.locator('.site-header select').selectOption(locale === 'es' ? 'en' : 'es')
+    await page.waitForURL(base + (locale === 'es' ? '/en/' : '/'))
+    assert.equal(await page.locator('html').getAttribute('lang'), locale === 'es' ? 'en' : 'es')
+    results.pages.push({
+      locale,
+      canonical,
+      initialTitle,
+      noJSWords: text.split(/\s+/).length,
+      widths,
+      images,
+    })
+    await context.close()
+  }
+
+  const request = await browser.newContext()
+  for (const path of [
+    '/login',
+    '/auth/callback',
+    '/extension/callback',
+    '/dashboard',
+    '/servers',
+    '/connections',
+    '/admin/users/123',
+  ]) {
+    const response = await request.request.get(base + path)
+    const html = await response.text()
+    assert.equal(response.status(), 200)
+    assert.match(html, /name="robots" content="noindex, nofollow"/)
+    assert.ok(!html.includes('rel="canonical"'))
+    assert.ok(!html.includes('application/ld+json'))
+    assert.ok(!html.includes('<h1'))
+    results.routes.push({ path, status: response.status(), noindex: true })
+  }
+  for (const path of ['/unknown-seo-test', '/admin/unknown', '/private.html', '/404.html']) {
+    const response = await request.request.get(base + path)
+    assert.equal(response.status(), 404)
+    assert.match(await response.text(), /Página no encontrada/)
+    results.routes.push({ path, status: 404 })
+  }
+  const normalized = await request.request.get(base + '/en', { maxRedirects: 0 })
+  assert.equal(normalized.status(), 301)
+  assert.equal(normalized.headers().location, '/en/')
+  const robots = await request.request.get(base + '/robots.txt')
+  assert.match(robots.headers()['content-type'], /text\/plain/)
+  assert.match(await robots.text(), /Sitemap: https:\/\/vpn.astian.org\/sitemap.xml/)
+  const sitemap = await request.request.get(base + '/sitemap.xml')
+  assert.match(sitemap.headers()['content-type'], /xml/)
+  const xml = await sitemap.text()
+  assert.equal((xml.match(/<loc>/g) || []).length, 2)
+  assert.ok(!/login|dashboard|callback|admin/.test(xml))
+  const page = await request.newPage()
+  await page.goto(base + '/extension/callback', { waitUntil: 'networkidle' })
+  assert.match(await page.locator('meta[name="robots"]').getAttribute('content'), /noindex/)
+  assert.equal(await page.locator('link[rel="canonical"]').count(), 0)
+  await request.close()
+  const signedIn = await browser.newContext()
+  await signedIn.addInitScript(() => localStorage.setItem('refresh_token', 'seo-local-test'))
+  await signedIn.route('**/api/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname
+    const data = path.endsWith('/auth/refresh')
+      ? { access_token: 'seo-local-test-access' }
+      : path.endsWith('/control/me')
+        ? {
+            id: 'seo-test',
+            authentik_uid: 'seo-test',
+            email: 'test@example.invalid',
+            display_name: 'SEO test',
+            groups: [],
+            is_banned: false,
+            created_at: '2026-12-04T00:00:00Z',
+          }
+        : []
+    await route.fulfill({ json: { ok: true, data } })
+  })
+  await signedIn.routeWebSocket('**', (socket) => socket.close())
+  const signedInPage = await signedIn.newPage()
+  signedInPage.on('pageerror', (error) => results.errors.push(error.message))
+  signedInPage.on('console', (message) => {
+    if (/hydration/i.test(message.text())) results.errors.push(message.text())
+  })
+  await signedInPage.goto(base + '/')
+  await signedInPage.waitForURL(base + '/dashboard')
+  await signedInPage.waitForTimeout(300)
+  assert.match(await signedInPage.locator('meta[name="robots"]').getAttribute('content'), /noindex/)
+  assert.equal(await signedInPage.locator('link[rel="canonical"]').count(), 0)
+  results.authenticatedLanding = 'redirected to dashboard without hydrating the public page'
+  await signedIn.close()
+  assert.deepEqual(results.errors, [], 'no hydration errors or page exceptions')
+  await writeFile(`${output}/playwright.json`, JSON.stringify(results, null, 2))
+  console.log(
+    JSON.stringify(
+      {
+        pages: results.pages.map(({ locale, noJSWords, widths }) => ({
+          locale,
+          noJSWords,
+          widths,
+        })),
+        routes: results.routes,
+        errors: results.errors,
+      },
+      null,
+      2,
+    ),
+  )
+} finally {
+  await browser.close()
+}
