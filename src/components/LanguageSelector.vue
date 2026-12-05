@@ -1,16 +1,27 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useLocale, type LocaleCode } from '../lib/i18n'
+import { publicPath, type PublicLocale } from '../lib/seo'
 
-const props = withDefaults(defineProps<{ tone?: 'light' | 'dark' }>(), {
+const props = withDefaults(defineProps<{ tone?: 'light' | 'dark'; publicSite?: boolean }>(), {
   tone: 'light',
+  publicSite: false,
 })
 
 const { locale, supportedLocales, setLocale, t } = useLocale()
+const options = computed(() =>
+  supportedLocales.filter((item) => !props.publicSite || ['es', 'en'].includes(item.code)),
+)
 
 const model = computed({
   get: () => locale.value,
-  set: (value) => setLocale(value as LocaleCode),
+  set: (value) => {
+    if (props.publicSite) {
+      window.location.assign(publicPath(value as PublicLocale) + window.location.hash)
+    } else {
+      setLocale(value as LocaleCode)
+    }
+  },
 })
 </script>
 
@@ -34,7 +45,7 @@ const model = computed({
       class="bg-transparent outline-none"
       :aria-label="t('language.switcherAria')"
     >
-      <option v-for="item in supportedLocales" :key="item.code" :value="item.code">
+      <option v-for="item in options" :key="item.code" :value="item.code">
         {{ item.nativeLabel }}
       </option>
     </select>

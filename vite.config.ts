@@ -1,9 +1,11 @@
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 import { resolve } from 'path'
+import { seoPreview } from './scripts/seo-preview'
 
-export default defineConfig({
-  plugins: [vue()],
+export default defineConfig(({ isSsrBuild }) => ({
+  appType: 'mpa',
+  plugins: [vue(), seoPreview()],
   resolve: {
     alias: {
       '@': resolve(__dirname, 'src'),
@@ -12,9 +14,11 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          vendor: ['vue', 'vue-router', 'pinia'],
-        },
+        manualChunks: isSsrBuild
+          ? undefined
+          : {
+              vendor: ['vue', 'vue-router', 'pinia'],
+            },
       },
     },
   },
@@ -39,4 +43,4 @@ export default defineConfig({
     environment: 'happy-dom',
     globals: true,
   },
-})
+}))
