@@ -54,6 +54,13 @@
   align-items: center;
   flex-shrink: 0;
 }
+.site-brands > a,
+.footer-brand > a,
+.nav-login {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
 .astian-brand {
   display: inline-flex;
 }

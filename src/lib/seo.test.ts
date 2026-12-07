@@ -43,6 +43,13 @@ describe('public SEO documents', () => {
       '/dashboard',
       '/servers',
       '/connections',
+      '/download',
+      '/privacy',
+      '/terms',
+      '/proxy',
+      '/admin/health',
+      '/admin/clusters',
+      '/admin/extensions',
       '/admin/users/123',
       '/admin/audit',
     ]) {

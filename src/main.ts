@@ -1,19 +1,19 @@
-import { createApp, createSSRApp } from 'vue'
+import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'
 import { useLocale } from './lib/i18n'
-import { useAuthStore } from './stores/auth'
 import './assets/main.css'
 
 useLocale()
 
 async function bootstrap() {
   const pinia = createPinia()
-  const auth = useAuthStore(pinia)
-  await auth.restoreSession()
-  const hydrate = document.querySelector('#app')?.hasChildNodes() && !auth.isAuthenticated
-  const app = hydrate ? createSSRApp(App) : createApp(App)
+  // The static document contains only the public view, not App's validated
+  // session/error-boundary tree. Let the router own session restoration (public
+  // information and OAuth callbacks bypass it), then mount instead of hydrating
+  // incompatible trees or treating prerendered markup as authenticated state.
+  const app = createApp(App)
   app.use(pinia)
   app.use(router)
 

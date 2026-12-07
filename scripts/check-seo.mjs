@@ -18,7 +18,17 @@ try {
     assert.equal(response.status(), 200)
     assert.equal(await rawPage.locator('h1').count(), 1)
     const text = await rawPage.locator('body').innerText()
-    assert.ok(text.split(/\s+/).length > 700, 'content must be available without JS')
+    // Validate the actual public contract, not the upstream marketing word
+    // count (which included unsupported prices and Windows/macOS downloads).
+    for (const id of ['main-content', 'everyday', 'features', 'connection-options', 'trust', 'pricing', 'downloads', 'help', 'questions']) {
+      assert.equal(await rawPage.locator(`#${id}`).count(), 1, `missing static section ${id}`)
+      assert.ok((await rawPage.locator(`#${id}`).innerText()).trim(), `empty static section ${id}`)
+    }
+    assert.ok(text.includes('Linux x86_64'))
+    assert.ok(!/Windows|macOS|\$5\.99|\$12\.99/.test(text))
+    for (const path of ['/download', '/privacy', '/terms']) {
+      assert.ok(await rawPage.locator(`a[href="${path}"]`).count(), `missing release/legal link ${path}`)
+    }
     assert.ok(text.includes('WireGuard'))
     const canonical = await rawPage.locator('link[rel="canonical"]').getAttribute('href')
     assert.equal(canonical, `https://vpn.astian.org${path}`)
@@ -100,6 +110,13 @@ try {
     '/dashboard',
     '/servers',
     '/connections',
+    '/download',
+    '/privacy',
+    '/terms',
+    '/proxy',
+    '/admin/health',
+    '/admin/clusters',
+    '/admin/extensions',
     '/admin/users/123',
   ]) {
     const response = await request.request.get(base + path)
@@ -162,6 +179,9 @@ try {
   await signedInPage.waitForURL(base + '/dashboard')
   await signedInPage.waitForTimeout(300)
   assert.match(await signedInPage.locator('meta[name="robots"]').getAttribute('content'), /noindex/)
+  assert.equal(await signedInPage.locator('link[rel="canonical"]').count(), 0)
+  await signedInPage.goto(base + '/en/')
+  await signedInPage.waitForURL(base + '/dashboard')
   assert.equal(await signedInPage.locator('link[rel="canonical"]').count(), 0)
   results.authenticatedLanding = 'redirected to dashboard without hydrating the public page'
   await signedIn.close()

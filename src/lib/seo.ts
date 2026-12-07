@@ -15,7 +15,7 @@ const copy = {
   es: {
     title: 'MidoriVPN: VPN de código abierto con WireGuard',
     description:
-      'Conoce MidoriVPN, la VPN de código abierto de Astian con WireGuard. Descarga el cliente para Linux, Windows o macOS y gestiona tus conexiones.',
+      'Conoce MidoriVPN, la VPN de código abierto de Astian con WireGuard. Versión preliminar para Linux x86_64; descarga pública pendiente de validación.',
     imageAlt:
       'MidoriVPN de Astian: VPN de código abierto y captura real de la extensión de navegador.',
     application:
@@ -24,7 +24,7 @@ const copy = {
   en: {
     title: 'MidoriVPN: Open-source WireGuard VPN by Astian',
     description:
-      'Meet MidoriVPN, the open-source VPN by Astian with WireGuard. Download the desktop client for Linux, Windows or macOS and manage your connections.',
+      'Meet MidoriVPN, the open-source VPN by Astian with WireGuard. Linux x86_64 pre-release; public downloads are pending validation.',
     imageAlt:
       'MidoriVPN by Astian: open-source VPN and a real screenshot of the browser extension.',
     application:
@@ -88,7 +88,7 @@ export function structuredData(locale: PublicLocale) {
         url: `${SITE_URL}/`,
         description: page.application,
         applicationCategory: 'SecurityApplication',
-        operatingSystem: 'Linux, Windows, macOS',
+        operatingSystem: 'Linux x86_64',
         publisher: { '@id': organization },
         sameAs: ['https://github.com/goastian/midori-vpn-core'],
       },
@@ -163,8 +163,8 @@ export function applyRouteMetadata(path: string) {
 
 export function isOperationalPath(path: string) {
   return (
-    /^\/(?:login|auth\/callback|extension\/callback|dashboard|servers|connections)\/?$/.test(
+    /^\/(?:download|privacy|terms|login|auth\/callback|extension\/callback|dashboard|servers|connections|proxy)\/?$/.test(
       path,
-    ) || /^\/admin\/(?:users(?:\/[^/]+)?|servers|peers|audit|mesh)\/?$/.test(path)
+    ) || /^\/admin\/(?:health|clusters|extensions|users(?:\/[^/]+)?|servers|peers|audit|mesh)\/?$/.test(path)
   )
 }

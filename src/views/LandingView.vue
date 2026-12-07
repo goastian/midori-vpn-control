@@ -3,13 +3,15 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useEventListener, useMediaQuery } from '@vueuse/core'
 import LanguageSelector from '../components/LanguageSelector.vue'
 import LandingArtwork from '../components/LandingArtwork.vue'
-import { useLocale } from '../lib/i18n'
+import { useLandingLocale } from '../lib/landing-copy'
+import { publicSiteCopy } from '../lib/public-site'
 import { publicPath } from '../lib/seo'
 
 import BrandLogo from '../components/BrandLogo.vue'
 import AppIcon from '../components/AppIcon.vue'
 
-const { t, locale } = useLocale()
+const { t, locale } = useLandingLocale()
+const release = computed(() => publicSiteCopy[locale.value])
 const homePath = computed(() => publicPath(locale.value === 'en' ? 'en' : 'es'))
 const motionPaused = ref(false)
 const mounted = ref(false)
@@ -30,11 +32,10 @@ let stopSectionObserver: (() => void) | undefined
 
 onMounted(() => {
   mounted.value = true
-  selectedOS.value = detectOS()
   const navigation = sectionNav.value
   if (!navigation) return
   if (
-    window.CSS.supports('scroll-target-group: auto') &&
+    window.CSS?.supports('scroll-target-group: auto') &&
     window.CSS.supports('selector(:target-current)') &&
     'onscrollend' in document
   ) {
@@ -52,6 +53,7 @@ onMounted(() => {
     window.requestAnimationFrame(syncSection)
     return
   }
+  if (!window.IntersectionObserver) return
   const observer = new window.IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
@@ -77,63 +79,6 @@ function closeMobileMenu() {
   mobileMenuOpen.value = false
   mobileMenuToggle.value?.focus()
 }
-
-// Pricing toggle
-const annual = ref(true)
-
-const plans = computed(() => [
-  {
-    id: 'free',
-    name: t('landing.plans.free.name'),
-    desc: t('landing.plans.free.desc'),
-    monthlyPrice: 0,
-    annualPrice: 0,
-    features: [
-      t('landing.plans.free.features.a'),
-      t('landing.plans.free.features.b'),
-      t('landing.plans.free.features.c'),
-      t('landing.plans.free.features.d'),
-      t('landing.plans.free.features.e'),
-    ],
-    cta: t('landing.plans.free.cta'),
-    highlighted: false,
-  },
-  {
-    id: 'pro',
-    name: t('landing.plans.pro.name'),
-    desc: t('landing.plans.pro.desc'),
-    monthlyPrice: 5.99,
-    annualPrice: 3.99,
-    features: [
-      t('landing.plans.pro.features.a'),
-      t('landing.plans.pro.features.b'),
-      t('landing.plans.pro.features.c'),
-      t('landing.plans.pro.features.d'),
-      t('landing.plans.pro.features.e'),
-      t('landing.plans.pro.features.f'),
-    ],
-    cta: t('landing.plans.pro.cta'),
-    highlighted: true,
-  },
-  {
-    id: 'business',
-    name: t('landing.plans.business.name'),
-    desc: t('landing.plans.business.desc'),
-    monthlyPrice: 12.99,
-    annualPrice: 9.99,
-    features: [
-      t('landing.plans.business.features.a'),
-      t('landing.plans.business.features.b'),
-      t('landing.plans.business.features.c'),
-      t('landing.plans.business.features.d'),
-      t('landing.plans.business.features.e'),
-      t('landing.plans.business.features.f'),
-      t('landing.plans.business.features.g'),
-    ],
-    cta: t('landing.plans.business.cta'),
-    highlighted: false,
-  },
-])
 
 const features = computed(() => [
   {
@@ -191,43 +136,6 @@ const trustCards = computed(() => [
   },
 ])
 
-// Desktop client download: OS tabs with auto-detection
-type DesktopOS = 'linux' | 'windows' | 'macos'
-
-function detectOS(): DesktopOS {
-  if (typeof navigator === 'undefined') return 'linux'
-  const ua = (navigator.userAgent || '').toLowerCase()
-  const platform = (navigator.platform || '').toLowerCase()
-  if (ua.includes('win') || platform.includes('win')) return 'windows'
-  if (ua.includes('mac') || platform.includes('mac') || ua.includes('darwin')) return 'macos'
-  return 'linux'
-}
-
-const selectedOS = ref<DesktopOS>('linux')
-
-const DESKTOP_RELEASES_URL = 'https://github.com/goastian/midori-vpn-desktop/releases/latest'
-
-const desktopDownloads = computed<Record<DesktopOS, { label: string; ext: string; url: string }[]>>(
-  () => ({
-    linux: [
-      { label: 'AppImage', ext: '.AppImage', url: DESKTOP_RELEASES_URL },
-      { label: 'Debian / Ubuntu', ext: '.deb', url: DESKTOP_RELEASES_URL },
-      { label: 'Fedora / RHEL', ext: '.rpm', url: DESKTOP_RELEASES_URL },
-      { label: 'openSUSE / SUSE', ext: '.rpm', url: DESKTOP_RELEASES_URL },
-    ],
-    windows: [
-      { label: 'Installer', ext: '.msi', url: DESKTOP_RELEASES_URL },
-      { label: 'Setup', ext: '.exe', url: DESKTOP_RELEASES_URL },
-    ],
-    macos: [{ label: 'macOS', ext: '.dmg', url: DESKTOP_RELEASES_URL }],
-  }),
-)
-
-const osTabs = computed<{ key: DesktopOS; label: string }[]>(() => [
-  { key: 'linux', label: t('landing.osLinux') },
-  { key: 'windows', label: t('landing.osWindows') },
-  { key: 'macos', label: t('landing.osMacOS') },
-])
 </script>
 
 <template>
@@ -272,7 +180,7 @@ const osTabs = computed<{ key: DesktopOS; label: string }[]>(() => [
           <LanguageSelector public-site />
           <router-link to="/login" class="nav-login">{{ t('landing.login') }}</router-link>
           <router-link to="/login" class="vpn-button vpn-button-small">{{
-            t('landing.getStarted')
+            t('landing.login')
           }}</router-link>
         </div>
         <button
@@ -310,17 +218,15 @@ const osTabs = computed<{ key: DesktopOS; label: string }[]>(() => [
             <p class="hero-description">{{ t('landing.newHeroDescription') }}</p>
             <div class="hero-actions">
               <router-link to="/login" class="vpn-button"
-                >{{ t('landing.heroPrimary') }}<AppIcon name="arrow"
+                >{{ t('landing.login') }}<AppIcon name="arrow"
               /></router-link>
               <a href="#downloads" class="hero-secondary"
                 >{{ t('landing.downloadApp') }}<AppIcon name="download"
               /></a>
             </div>
-            <p class="hero-note">{{ t('landing.heroNote') }}</p>
+            <p class="hero-note" role="status">{{ release.status }} · {{ release.unavailable }}</p>
             <div class="hero-platforms" role="group" :aria-label="t('landing.operatingSystem')">
-              <span><AppIcon name="linux" />Linux</span
-              ><span><AppIcon name="windows" />Windows</span
-              ><span><AppIcon name="apple" />macOS</span>
+              <span><AppIcon name="linux" />Linux x86_64 · RPM</span>
             </div>
           </div>
           <figure class="hero-visual">
@@ -501,9 +407,9 @@ const osTabs = computed<{ key: DesktopOS; label: string }[]>(() => [
               <a v-if="connectionMode === 'desktop'" href="#downloads" class="vpn-button"
                 >{{ t('landing.downloadApp') }}<AppIcon name="download"
               /></a>
-              <a v-else href="https://astian.org/midori-vpn/" class="vpn-button"
+              <RouterLink v-else to="/download" class="vpn-button"
                 >{{ t('landing.connection.browser.action') }}<AppIcon name="arrow"
-              /></a>
+              /></RouterLink>
             </div>
           </div>
           <div class="connection-preview" :class="`connection-preview-${connectionMode}`">
@@ -566,9 +472,9 @@ const osTabs = computed<{ key: DesktopOS; label: string }[]>(() => [
                 <p>{{ card.desc }}</p>
               </div>
             </article>
-            <a href="https://astian.org/astian-privacy-policies/" class="vpn-text-link"
+            <RouterLink to="/privacy" class="vpn-text-link"
               >{{ t('landing.readPrivacy') }}<AppIcon name="arrow"
-            /></a>
+            /></RouterLink>
           </div>
         </div>
       </section>
@@ -594,67 +500,9 @@ const osTabs = computed<{ key: DesktopOS; label: string }[]>(() => [
         <div class="section-heading" data-reveal>
           <p class="eyebrow">{{ t('landing.pricingNav') }}</p>
           <h2>{{ t('landing.pricingTitle') }}</h2>
-          <p>{{ t('landing.pricingSubtitle') }}</p>
-          <div class="billing-toggle" role="group" :aria-label="t('landing.billingPeriod')">
-            <button :aria-pressed="!annual" @click="annual = false">
-              {{ t('landing.monthly') }}
-            </button>
-            <button :aria-pressed="annual" @click="annual = true">
-              {{ t('landing.annual') }}<span>{{ t('landing.annualSaving') }}</span>
-            </button>
-          </div>
-        </div>
-        <div class="pricing-grid">
-          <article
-            v-for="plan in plans"
-            :key="plan.id"
-            class="price-card"
-            :class="{ 'price-card-featured': plan.highlighted }"
-            data-reveal
-          >
-            <div class="price-card-heading">
-              <h3>{{ plan.name }}</h3>
-              <span v-if="plan.highlighted" class="price-recommended">{{
-                t('landing.mostPopular')
-              }}</span>
-            </div>
-            <p class="plan-description">{{ plan.desc }}</p>
-            <div class="plan-price">
-              <strong
-                >${{
-                  (annual ? plan.annualPrice : plan.monthlyPrice).toFixed(
-                    plan.monthlyPrice > 0 ? 2 : 0,
-                  )
-                }}</strong
-              ><span>{{
-                plan.monthlyPrice > 0 ? t('landing.perMonth') : t('landing.forever')
-              }}</span>
-            </div>
-            <p class="billing-note">
-              {{
-                plan.monthlyPrice > 0
-                  ? annual
-                    ? t('landing.billedAnnually', { total: (plan.annualPrice * 12).toFixed(2) })
-                    : t('landing.billedMonthly')
-                  : t('landing.freePlanNote')
-              }}
-            </p>
-            <router-link
-              v-if="plan.id !== 'business'"
-              to="/login"
-              class="vpn-button"
-              :class="{ 'vpn-button-outline': !plan.highlighted }"
-              >{{ plan.cta }}</router-link
-            >
-            <a v-else href="https://astian.org/contact/" class="vpn-button vpn-button-outline">{{
-              plan.cta
-            }}</a>
-            <ul role="list">
-              <li v-for="feature in plan.features" :key="feature">
-                <AppIcon name="check" />{{ feature }}
-              </li>
-            </ul>
-          </article>
+          <p>{{ release.summary }}</p>
+          <p role="status">{{ release.status }}</p>
+          <RouterLink to="/terms" class="vpn-text-link">{{ t('landing.footerTerms') }}</RouterLink>
         </div>
       </section>
 
@@ -662,45 +510,14 @@ const osTabs = computed<{ key: DesktopOS; label: string }[]>(() => [
         <div class="download-copy">
           <p class="eyebrow">{{ t('landing.yourDevices') }}</p>
           <h2>{{ t('landing.downloadTitle') }}</h2>
-          <p>{{ t('landing.downloadSubtitle') }}</p>
-          <a
-            href="https://github.com/goastian/midori-vpn-desktop/releases"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="vpn-text-link"
-            >{{ t('landing.allReleases') }}</a
-          >
+          <p>{{ release.downloadDetail }}</p>
+          <RouterLink to="/download" class="vpn-text-link">{{ t('landing.downloadApp') }}</RouterLink>
           <div class="download-device-art" aria-hidden="true">
-            <AppIcon name="devices" /><span>Linux · Windows · macOS</span>
+            <AppIcon name="linux" /><span>Linux x86_64 · RPM</span>
           </div>
         </div>
         <div class="download-options">
-          <div class="os-tabs" role="group" :aria-label="t('landing.operatingSystem')">
-            <button
-              v-for="tab in osTabs"
-              :key="tab.key"
-              :aria-pressed="selectedOS === tab.key"
-              @click="selectedOS = tab.key"
-            >
-              <AppIcon :name="{ linux: 'linux', windows: 'windows', macos: 'apple' }[tab.key]" />{{
-                tab.label
-              }}
-            </button>
-          </div>
-          <div class="download-files" aria-live="polite">
-            <a
-              v-for="option in desktopDownloads[selectedOS]"
-              :key="option.label"
-              :href="option.url"
-              target="_blank"
-              rel="noopener noreferrer"
-              ><span
-                ><strong>{{ option.label }}</strong
-                ><span>{{ option.ext }}</span></span
-              ><AppIcon name="download"
-            /></a>
-          </div>
-          <p class="download-note">{{ t('landing.downloadReleaseNote') }}</p>
+          <p class="download-note" role="status">{{ release.unavailable }}</p>
         </div>
       </section>
 
@@ -788,8 +605,8 @@ const osTabs = computed<{ key: DesktopOS; label: string }[]>(() => [
           >
         </nav>
         <nav :aria-label="t('landing.footerLegal')">
-          <a href="https://astian.org/astian-privacy-policies/">{{ t('landing.footerPrivacy') }}</a
-          ><a href="https://astian.org/terms-conditions/">{{ t('landing.footerTerms') }}</a
+          <RouterLink to="/privacy">{{ t('landing.footerPrivacy') }}</RouterLink
+          ><RouterLink to="/terms">{{ t('landing.footerTerms') }}</RouterLink
           ><a href="https://astian.org/contact/">{{ t('landing.footerContact') }}</a>
         </nav>
       </div>
