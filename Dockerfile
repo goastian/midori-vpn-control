@@ -18,7 +18,7 @@ COPY scripts ./scripts
 RUN npm run build
 
 # ── Stage 2: Production Nginx Runtime ──
-FROM docker.io/library/nginx:1.31.10-alpine3.24-slim@sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc
+FROM docker.io/library/nginx:1.31.11-alpine3.24-slim@sha256:4914b6d4001f5e5b0543ff428395c5ed68f636cd0316559d5f510bc2ec07f8ca
 
 # Patch the runtime OS packages too: updating nginx alone retains the affected
 # BusyBox/OpenSSL packages in this pinned upstream base.
