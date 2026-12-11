@@ -5,7 +5,7 @@ FROM docker.io/library/node:24.22.3-alpine3.24@sha256:116b800c3754b440ee0aa3ed2f
 
 WORKDIR /app
 
-RUN npm install --global npm@12.2.2
+RUN npm install --global npm@12.2.3
 
 COPY package.json package-lock.json ./
 RUN npm ci
