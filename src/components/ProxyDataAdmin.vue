@@ -38,6 +38,7 @@ const loadFailed = ref(false)
 const error = ref('')
 const message = ref('')
 let revision = 0
+let previousPromotion: { payload: string; id: string } | undefined
 
 const unitFormatter = computed(() => new Intl.NumberFormat(locale.value, {
   style: 'unit',
@@ -95,13 +96,19 @@ function saveBase() {
 
 function createPromotion() {
   void save(async () => {
-    await api.post(endpoint + '/promotions', {
+    const promotion = {
       user_id: props.userId,
       starts_at: startsAt.value ? new Date(startsAt.value).toISOString() : undefined,
       duration_hours: Number(hours.value),
       extra_bytes: unlimited.value ? 0 : Math.round(Number(extraGB.value) * bytesPerGB),
       note: note.value.trim(),
-    })
+    }
+    const payload = JSON.stringify(promotion)
+    if (previousPromotion?.payload !== payload) {
+      previousPromotion = { payload, id: crypto.randomUUID() }
+    }
+    await api.post(endpoint + '/promotions', { ...promotion, request_id: previousPromotion.id })
+    previousPromotion = undefined
     note.value = ''
     startsAt.value = ''
   }, props.userId ? copy.value.rewardSaved : copy.value.promotionSaved)
