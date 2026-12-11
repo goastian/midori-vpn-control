@@ -117,6 +117,7 @@ try {
     '/admin/health',
     '/admin/clusters',
     '/admin/extensions',
+    '/admin/proxy-plans',
     '/admin/users/123',
   ]) {
     const response = await request.request.get(base + path)
