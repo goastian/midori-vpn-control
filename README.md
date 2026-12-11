@@ -56,6 +56,11 @@ bash "$CORE_REPO/scripts/pod.sh" npm run dev
 `npm run check` runs lint with zero warnings, the complete unit/component suite,
 type checking and a production build.
 
+Run `npm run dev` from the Control checkout to open the site at
+`http://localhost:5173`. The dev server sends API and WebSocket requests to
+Core at `http://127.0.0.1:8080` by default. Set `CONTROL_DEV_PORT` or
+`CONTROL_DEV_API_URL` in `.env.local` to override either value.
+
 ## Authentication
 
 The SPA uses OAuth 2.0/OIDC Authorization Code + PKCE. It reads the public provider configuration from `/api/v1/auth/config`, stores the verifier only for the callback transaction and sends protected API requests with the access token. Refresh handling and origin validation are implemented through Core.

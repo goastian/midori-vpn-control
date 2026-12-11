@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import type { Plugin } from 'vite'
-import { isOperationalPath, localeFromPath } from '../src/lib/seo'
+import { isOperationalPath, localeFromPath } from '../src/lib/seo.ts'
 
 export function seoPreview(): Plugin {
   return {
@@ -17,7 +17,7 @@ export function seoPreview(): Plugin {
         if (
           localeFromPath(path) ||
           /^\/(?:assets|brand|product|social)\//.test(path) ||
-          ['/robots.txt', '/sitemap.xml', '/favicon.png'].includes(path)
+          ['/robots.txt', '/sitemap.xml', '/favicon.png', '/catalog/midorivpn/plans'].includes(path)
         ) {
           next()
           return

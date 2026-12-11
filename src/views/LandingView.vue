@@ -4,13 +4,14 @@ import { useEventListener, useMediaQuery } from '@vueuse/core'
 import LanguageSelector from '../components/LanguageSelector.vue'
 import LandingArtwork from '../components/LandingArtwork.vue'
 import { useLandingLocale } from '../lib/landing-copy'
+import { fetchVpnPlans, type VpnPlan } from '../lib/plans'
 import { publicSiteCopy } from '../lib/public-site'
 import { publicPath } from '../lib/seo'
 
 import BrandLogo from '../components/BrandLogo.vue'
 import AppIcon from '../components/AppIcon.vue'
 
-const { t, locale } = useLandingLocale()
+const { t, locale, localeForIntl } = useLandingLocale()
 const release = computed(() => publicSiteCopy[locale.value])
 const homePath = computed(() => publicPath(locale.value === 'en' ? 'en' : 'es'))
 const motionPaused = ref(false)
@@ -32,6 +33,7 @@ let stopSectionObserver: (() => void) | undefined
 
 onMounted(() => {
   mounted.value = true
+  void loadPlans()
   const navigation = sectionNav.value
   if (!navigation) return
   if (
@@ -78,6 +80,28 @@ function closeMobileMenu() {
   if (!mobileMenuOpen.value) return
   mobileMenuOpen.value = false
   mobileMenuToggle.value?.focus()
+}
+
+const plans = ref<VpnPlan[]>([])
+const plansLoading = ref(true)
+const plansUnavailable = ref(false)
+const annual = ref(true)
+const usd = computed(() => new Intl.NumberFormat(localeForIntl.value, {
+  style: 'currency',
+  currency: 'USD',
+  currencyDisplay: 'narrowSymbol',
+}))
+
+async function loadPlans() {
+  plansLoading.value = true
+  plansUnavailable.value = false
+  try {
+    plans.value = await fetchVpnPlans()
+  } catch {
+    plansUnavailable.value = true
+  } finally {
+    plansLoading.value = false
+  }
 }
 
 const features = computed(() => [
@@ -500,9 +524,55 @@ const trustCards = computed(() => [
         <div class="section-heading" data-reveal>
           <p class="eyebrow">{{ t('landing.pricingNav') }}</p>
           <h2>{{ t('landing.pricingTitle') }}</h2>
-          <p>{{ release.summary }}</p>
+          <p>{{ t('landing.pricingSubtitle') }}</p>
           <p role="status">{{ release.status }}</p>
           <RouterLink to="/terms" class="vpn-text-link">{{ t('landing.footerTerms') }}</RouterLink>
+          <div
+            v-if="plans.some((plan) => plan.monthly_price > 0 || plan.yearly_price > 0)"
+            class="billing-toggle"
+            role="group"
+            :aria-label="t('landing.billingPeriod')"
+          >
+            <button type="button" :aria-pressed="!annual" @click="annual = false">
+              {{ t('landing.monthly') }}
+            </button>
+            <button type="button" :aria-pressed="annual" @click="annual = true">
+              {{ t('landing.annual') }}
+            </button>
+          </div>
+        </div>
+        <div v-if="plans.length" class="pricing-grid">
+          <article v-for="plan in plans" :key="plan.id" class="price-card">
+            <div class="price-card-heading">
+              <h3>{{ plan.name }}</h3>
+            </div>
+            <p class="plan-description">{{ plan.description }}</p>
+            <p v-if="plan.monthly_price || plan.yearly_price" class="plan-price">
+              <strong>{{ usd.format((annual ? plan.yearly_price : plan.monthly_price) / 100) }}</strong>
+              <span>{{ t(annual ? 'landing.usdPerYear' : 'landing.usdPerMonth') }}</span>
+            </p>
+            <p v-else class="plan-price">
+              <strong>{{ t('landing.freePlan') }}</strong>
+            </p>
+            <ul v-if="plan.features?.length" role="list">
+              <li v-for="(feature, index) in plan.features" :key="index">
+                <AppIcon name="check" />{{ feature }}
+              </li>
+            </ul>
+          </article>
+        </div>
+        <div v-else-if="mounted" class="pricing-status">
+          <p role="status">
+            {{ t(plansLoading ? 'landing.plansLoading' : plansUnavailable ? 'landing.plansUnavailable' : 'landing.plansEmpty') }}
+          </p>
+          <button
+            v-if="plansUnavailable"
+            type="button"
+            class="vpn-button vpn-button-outline"
+            @click="loadPlans"
+          >
+            {{ t('common.retry') }}
+          </button>
         </div>
       </section>
 

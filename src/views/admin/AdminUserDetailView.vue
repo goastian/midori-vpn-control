@@ -8,6 +8,7 @@ import AsyncState from '../../components/AsyncState.vue'
 import ResourceSkeleton from '../../components/ResourceSkeleton.vue'
 import PaginationControls from '../../components/PaginationControls.vue'
 import AdminListFilters from '../../components/AdminListFilters.vue'
+import ProxyDataAdmin from '../../components/ProxyDataAdmin.vue'
 import { beginResourceLoad, type ResourceState } from '../../lib/resource-state'
 
 const route = useRoute()
@@ -119,6 +120,7 @@ function formatBytes(bytes: number): string {
           <p class="text-sm text-slate-400 mt-1">{{ t('adminUserDetail.subtitle') }}</p>
         </div>
       </div>
+      <ProxyDataAdmin :user-id="user.id" />
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div

@@ -7,6 +7,7 @@ import LanguageSelector from './LanguageSelector.vue'
 import { useLocale } from '../lib/i18n'
 import BrandLogo from './BrandLogo.vue'
 import { useBrandCopy } from '../lib/brand-copy'
+import { useProxyDataCopy } from '../lib/proxy-data-copy'
 import AppIcon from './AppIcon.vue'
 
 const auth = useAuthStore()
@@ -14,6 +15,7 @@ const route = useRoute()
 const { isDark, toggle: toggleDark } = useDarkMode()
 const { t } = useLocale()
 const copy = useBrandCopy()
+const proxyDataCopy = useProxyDataCopy()
 const mobileOpen = ref(false)
 const menuButton = ref<HTMLButtonElement | null>(null)
 const closeButton = ref<HTMLButtonElement | null>(null)
@@ -95,6 +97,7 @@ const navGroups = computed(() => {
       title: t('nav.administration'),
       items: [
         { name: t('nav.adminUsers'), path: '/admin/users', icon: 'users' },
+        { name: proxyDataCopy.value.title, path: '/admin/proxy-plans', icon: 'extension' },
         { name: t('nav.adminServers'), path: '/admin/servers', icon: 'shield' },
         { name: t('nav.adminPeers'), path: '/admin/peers', icon: 'pulse' },
         { name: t('nav.adminMesh'), path: '/admin/mesh', icon: 'mesh' },

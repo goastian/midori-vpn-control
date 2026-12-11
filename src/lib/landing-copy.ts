@@ -5,8 +5,18 @@ import type { TranslationTree, TranslationValue } from './locales'
 // operational app catalogs remain independent and fully localized.
 export const landingMessages: Record<'es' | 'en', TranslationTree> = {
   es: {
-    pricingNav: 'Disponibilidad',
-    pricingTitle: 'Antes de elegir un plan',
+    pricingNav: 'Planes',
+    pricingTitle: 'Planes de MidoriVPN',
+    pricingSubtitle: 'Compara los precios y lo que incluye cada plan.',
+    billingPeriod: 'Periodo de facturación',
+    monthly: 'Mensual',
+    annual: 'Anual',
+    usdPerYear: 'USD al año',
+    usdPerMonth: 'USD al mes',
+    freePlan: 'Gratis',
+    plansLoading: 'Cargando planes…',
+    plansEmpty: 'No hay planes disponibles en este momento.',
+    plansUnavailable: 'No se pudieron cargar los planes.',
     featureCards: {
       noLogs: { title: 'Privacidad documentada', desc: 'Consulta el estado de la política de privacidad y los datos necesarios para prestar el servicio.' },
     },
@@ -79,8 +89,18 @@ export const landingMessages: Record<'es' | 'en', TranslationTree> = {
     },
   },
   en: {
-    pricingNav: 'Availability',
-    pricingTitle: 'Before choosing a plan',
+    pricingNav: 'Plans',
+    pricingTitle: 'MidoriVPN plans',
+    pricingSubtitle: 'Compare prices and see what each plan includes.',
+    billingPeriod: 'Billing period',
+    monthly: 'Monthly',
+    annual: 'Annual',
+    usdPerYear: 'USD per year',
+    usdPerMonth: 'USD per month',
+    freePlan: 'Free',
+    plansLoading: 'Loading plans…',
+    plansEmpty: 'No plans are available right now.',
+    plansUnavailable: 'The plans could not be loaded.',
     featureCards: {
       noLogs: { title: 'Documented privacy', desc: 'Check privacy policy status and the data required to provide the service.' },
     },
