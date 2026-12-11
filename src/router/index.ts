@@ -81,6 +81,12 @@ const router = createRouter({
       meta: { admin: true },
     },
     {
+      path: '/admin/proxy-plans',
+      name: 'admin-proxy-plans',
+      component: () => import('../views/admin/AdminProxyPlansView.vue'),
+      meta: { admin: true },
+    },
+    {
       path: '/admin/users',
       name: 'admin-users',
       component: () => import('../views/admin/AdminUsersView.vue'),

@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
 
 vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({ isAuthenticated: false, startLogin: vi.fn() }),
@@ -18,8 +18,17 @@ function publicKeys(tree: TranslationTree, prefix = ''): string[] {
 }
 
 describe('landing release target', () => {
+  const catalog = { product_id: 2, product_slug: 'midorivpn', plans: [] }
+  const fetchCatalog = vi.fn<typeof fetch>()
+
+  beforeEach(() => {
+    fetchCatalog.mockReset().mockImplementation(async () => Response.json(catalog))
+    vi.stubGlobal('fetch', fetchCatalog)
+  })
+
   afterEach(() => {
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
     setLocale('es')
   })
 
@@ -41,6 +50,48 @@ describe('landing release target', () => {
     for (const language of ['es', 'en'] as const) {
       expect(publicKeys(landingMessages[language]).length).toBeGreaterThan(100)
     }
+  })
+
+  it('retries the MidoriVPN catalog and only shows active plans for that product', async () => {
+    setLocale('en')
+    const paidPlan = {
+      id: 9,
+      product_id: 2,
+      is_active: true,
+      name: 'MidoriVPN One',
+      description: 'For all your devices',
+      monthly_price: 999,
+      yearly_price: 9588,
+      features: ['10 devices'],
+    }
+    fetchCatalog
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({
+        ...catalog,
+        plans: [
+          paidPlan,
+          { ...paidPlan, id: 10, name: 'Retired VPN plan', is_active: false },
+          { ...paidPlan, id: 11, name: 'Another product', product_id: 3 },
+        ],
+      }))
+    const wrapper = mount(LandingView, { global: { stubs: { RouterLink: true } } })
+    await flushPromises()
+    const pricing = wrapper.get('#pricing')
+    expect(pricing.text()).toContain('The plans could not be loaded.')
+    await pricing.get('.pricing-status button').trigger('click')
+    await flushPromises()
+
+    expect(fetchCatalog).toHaveBeenCalledTimes(2)
+    expect(fetchCatalog).toHaveBeenLastCalledWith('/catalog/midorivpn/plans', expect.objectContaining({
+      credentials: 'omit',
+    }))
+    expect(pricing.findAll('article h3').map((heading) => heading.text())).toEqual(['MidoriVPN One'])
+    expect(pricing.text()).toContain('10 devices')
+    expect(pricing.get('.plan-price').text()).toContain('$95.88')
+    await pricing.get('.billing-toggle button:first-child').trigger('click')
+    expect(pricing.get('.plan-price').text()).toContain('$9.99')
+    expect(fetchCatalog).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
   })
 
   it.each(['es', 'en'] as const)('shows truthful release status and no invented offers in %s', (language) => {
