@@ -163,8 +163,8 @@ export function applyRouteMetadata(path: string) {
 
 export function isOperationalPath(path: string) {
   return (
-    /^\/(?:download|privacy|terms|login|auth\/callback|extension\/callback|dashboard|servers|connections|proxy)\/?$/.test(
+    /^\/(?:download|privacy|terms|plans|login|auth\/callback|extension\/callback|dashboard|servers|connections|proxy)\/?$/.test(
       path,
-    ) || /^\/admin\/(?:health|clusters|extensions|users(?:\/[^/]+)?|servers|peers|audit|mesh)\/?$/.test(path)
+    ) || /^\/admin\/(?:health|clusters|extensions|proxy-plans|users(?:\/[^/]+)?|servers|peers|audit|mesh)\/?$/.test(path)
   )
 }

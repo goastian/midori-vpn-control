@@ -88,6 +88,7 @@ const navGroups = computed(() => {
         { name: t('nav.servers'), path: '/servers', icon: 'server' },
         { name: t('nav.connections'), path: '/connections', icon: 'link' },
         { name: t('nav.proxy'), path: '/proxy', icon: 'extension' },
+        { name: t('landing.pricingNav'), path: '/plans', icon: 'card' },
       ],
     },
   ]
@@ -126,6 +127,8 @@ function iconPath(icon: string) {
       return 'M7.4 7.4a1 1 0 011.4 0 .75.75 0 010 1.06L6.76 10.5a2.5 2.5 0 103.54 3.54l2.04-2.04a.75.75 0 111.06 1.06l-2.04 2.04a4 4 0 11-5.66-5.66L7.4 7.4zm5.2-1.44a4 4 0 015.66 5.66L16.2 13.7a1 1 0 01-1.4 0 .75.75 0 010-1.06l2.04-2.04a2.5 2.5 0 10-3.54-3.54l-2.04 2.04a.75.75 0 11-1.06-1.06L12.6 5.96z'
     case 'users':
       return 'M10 3.5a3 3 0 110 6 3 3 0 010-6zM4.5 14A3.5 3.5 0 018 10.5h4a3.5 3.5 0 013.5 3.5v.5a1 1 0 01-1 1h-9a1 1 0 01-1-1V14z'
+    case 'card':
+      return 'M3 4a1 1 0 00-1 1v2h16V5a1 1 0 00-1-1H3zM18 9H2v6a1 1 0 001 1h14a1 1 0 001-1V9zM5 12h4v2H5v-2z'
     case 'shield':
       return 'M10 2l6 2.5V9c0 4-2.63 6.94-6 8-3.37-1.06-6-4-6-8V4.5L10 2zm0 3a1 1 0 00-1 1v3.59l-1.3 1.3a1 1 0 101.4 1.42L11 10.4V6a1 1 0 00-1-1z'
     case 'pulse':

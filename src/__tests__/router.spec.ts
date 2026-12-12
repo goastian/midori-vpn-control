@@ -21,6 +21,8 @@ function testRouter() {
     history: createMemoryHistory(),
     routes: [
       { path: '/', name: 'landing', component: View, meta: { public: true, fullPage: true } },
+      { path: '/en/', name: 'landing-en', component: View, meta: { public: true, fullPage: true } },
+      { path: '/plans', name: 'plans', component: View, meta: { public: true, fullPage: true, bootstrapBypass: true } },
       { path: '/dashboard', name: 'dashboard', component: View },
       { path: '/auth/callback', name: 'callback', component: View, meta: { public: true, fullPage: true, bootstrapBypass: true } },
     ],
@@ -104,5 +106,40 @@ describe('authentication router guard', () => {
     expect(router.currentRoute.value.name).toBe('callback')
     expect(useAuthStore().bootstrapState).toBe('idle')
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['/#pricing', '/plans?lang=es'],
+    ['/en/#pricing', '/plans?lang=en'],
+    ['/plans?lang=en', '/plans?lang=en'],
+  ])('opens %s with a stored session even if session restoration is unavailable', async (url, plans) => {
+    localStorage.setItem('refresh_token', 'stored-refresh')
+    const fetchMock = vi.fn().mockResolvedValue(new Response('{}', { status: 503 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const router = testRouter()
+
+    await router.push(url)
+
+    expect(router.currentRoute.value.fullPath).toBe(plans)
+    expect(useAuthStore().bootstrapState).toBe('idle')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('keeps normal authenticated landing visits on the dashboard and opens plans from there', async () => {
+    localStorage.setItem('refresh_token', 'stored-refresh')
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) =>
+      String(input).endsWith('/api/v1/auth/refresh')
+        ? success({ access_token: 'access-token' })
+        : success(profile),
+    ))
+    const router = testRouter()
+
+    await router.push('/')
+    expect(router.currentRoute.value.name).toBe('dashboard')
+
+    await router.push('/plans')
+    expect(router.currentRoute.value.name).toBe('plans')
+    expect(useAuthStore().isAuthenticated).toBe(true)
+    useAuthStore().stopSessionCheck()
   })
 })

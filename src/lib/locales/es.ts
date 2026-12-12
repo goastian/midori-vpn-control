@@ -183,7 +183,7 @@ export const es = {
   },
   landing: {
     featuresNav: 'Características',
-    pricingNav: 'Precios',
+    pricingNav: 'Planes',
     securityNav: 'Seguridad',
     login: 'Iniciar sesión',
     getStarted: 'Comenzar',

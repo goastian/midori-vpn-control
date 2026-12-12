@@ -602,12 +602,6 @@
 #pricing {
   padding-top: 0;
 }
-.pricing-status {
-  display: grid;
-  justify-items: center;
-  gap: 0.75rem;
-  color: var(--muted);
-}
 .billing-toggle {
   display: flex;
   width: fit-content;

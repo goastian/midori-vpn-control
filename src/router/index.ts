@@ -21,6 +21,12 @@ const router = createRouter({
       meta: { public: true, fullPage: true, bootstrapBypass: true },
     })),
     {
+      path: '/plans',
+      name: 'plans',
+      component: () => import('../views/PlansView.vue'),
+      meta: { public: true, fullPage: true, bootstrapBypass: true },
+    },
+    {
       path: '/',
       name: 'landing',
       component: () => import('../views/LandingView.vue'),
@@ -142,13 +148,16 @@ const REDIRECT_IF_AUTHED = new Set<string | symbol>(['login', 'landing', 'landin
 export function installAuthGuard(targetRouter: Router): void {
   targetRouter.beforeEach(async (to) => {
     const publicLocale = localeFromPath(to.path)
-    if (publicLocale) setLocale(publicLocale)
-    const auth = useAuthStore()
+    if (publicLocale && to.hash === '#pricing') {
+      return { name: 'plans', query: { ...to.query, lang: publicLocale } }
+    }
+    const locale = to.name === 'plans' ? to.query.lang : publicLocale
+    if (locale === 'es' || locale === 'en') setLocale(locale)
 
-    // OAuth callbacks must remain reachable before a stored web session is
-    // restored. Their full-page views never expose the authenticated shell.
+    // Public information and OAuth callbacks can render without a web session.
     if (to.meta.bootstrapBypass) return true
 
+    const auth = useAuthStore()
     // Resolve both refresh and the validated profile before routing decisions.
     await auth.restoreSession()
 

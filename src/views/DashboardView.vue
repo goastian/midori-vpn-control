@@ -215,6 +215,12 @@ window.addEventListener(AUTH_LOGOUT_EVENT, closeWsForLogout)
           >
             {{ summaryState === 'refreshing' ? t('common.refreshing') : t('dashboard.refresh') }}
           </button>
+          <a
+            href="/plans"
+            class="rounded-xl bg-midori-700 px-4 py-3 text-center text-sm font-semibold text-white hover:bg-midori-800"
+          >
+            {{ t('landing.pricingNav') }}
+          </a>
         </div>
       </div>
     </section>

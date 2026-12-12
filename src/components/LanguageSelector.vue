@@ -3,9 +3,14 @@ import { computed } from 'vue'
 import { useLocale, type LocaleCode } from '../lib/i18n'
 import { publicPath, type PublicLocale } from '../lib/seo'
 
-const props = withDefaults(defineProps<{ tone?: 'light' | 'dark'; publicSite?: boolean }>(), {
+const props = withDefaults(defineProps<{
+  tone?: 'light' | 'dark'
+  publicSite?: boolean
+  publicLocaleHref?: (locale: PublicLocale) => string
+}>(), {
   tone: 'light',
   publicSite: false,
+  publicLocaleHref: (locale: PublicLocale) => publicPath(locale) + window.location.hash,
 })
 
 const { locale, supportedLocales, setLocale, t } = useLocale()
@@ -14,10 +19,10 @@ const options = computed(() =>
 )
 
 const model = computed({
-  get: () => locale.value,
+  get: () => props.publicSite && locale.value !== 'es' ? 'en' : locale.value,
   set: (value) => {
     if (props.publicSite) {
-      window.location.assign(publicPath(value as PublicLocale) + window.location.hash)
+      window.location.assign(props.publicLocaleHref(value as PublicLocale))
     } else {
       setLocale(value as LocaleCode)
     }

@@ -2,6 +2,9 @@
 import LanguageSelector from './LanguageSelector.vue'
 import BrandLogo from './BrandLogo.vue'
 import { useLocale } from '../lib/i18n'
+import type { PublicLocale } from '../lib/seo'
+
+defineProps<{ publicLocaleHref?: (locale: PublicLocale) => string }>()
 const { t } = useLocale()
 </script>
 
@@ -31,8 +34,9 @@ const { t } = useLocale()
             class="rounded px-2 py-2 hover:underline focus-visible:outline-2"
             >{{ t('landing.footerTerms') }}</RouterLink
           >
+          <slot name="navigation" />
           <div class="w-full rounded-xl focus-within:ring-2 focus-within:ring-cyan-200 sm:w-40">
-            <LanguageSelector />
+            <LanguageSelector :public-site="!!publicLocaleHref" :public-locale-href="publicLocaleHref" />
           </div>
         </nav>
       </div>

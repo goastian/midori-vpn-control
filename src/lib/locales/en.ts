@@ -178,7 +178,7 @@ export const en = {
   },
   landing: {
     featuresNav: 'Features',
-    pricingNav: 'Pricing',
+    pricingNav: 'Plans',
     securityNav: 'Security',
     login: 'Log in',
     getStarted: 'Get started',

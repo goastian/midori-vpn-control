@@ -46,10 +46,12 @@ describe('public SEO documents', () => {
       '/download',
       '/privacy',
       '/terms',
+      '/plans',
       '/proxy',
       '/admin/health',
       '/admin/clusters',
       '/admin/extensions',
+      '/admin/proxy-plans',
       '/admin/users/123',
       '/admin/audit',
     ]) {

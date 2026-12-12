@@ -113,6 +113,7 @@ try {
     '/download',
     '/privacy',
     '/terms',
+    '/plans',
     '/proxy',
     '/admin/health',
     '/admin/clusters',
@@ -122,7 +123,7 @@ try {
   ]) {
     const response = await request.request.get(base + path)
     const html = await response.text()
-    assert.equal(response.status(), 200)
+    assert.equal(response.status(), 200, `expected ${path} to serve the app`)
     assert.match(html, /name="robots" content="noindex, nofollow"/)
     assert.ok(!html.includes('rel="canonical"'))
     assert.ok(!html.includes('application/ld+json'))

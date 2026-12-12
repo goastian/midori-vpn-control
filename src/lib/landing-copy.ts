@@ -1,3 +1,4 @@
+import { computed } from 'vue'
 import { useLocale } from './i18n'
 import type { TranslationTree, TranslationValue } from './locales'
 
@@ -20,6 +21,8 @@ export const landingMessages: Record<'es' | 'en', TranslationTree> = {
     plansLoading: 'Cargando planes…',
     plansEmpty: 'No hay planes disponibles en este momento.',
     plansUnavailable: 'No se pudieron cargar los planes.',
+    manageSubscription: 'Gestionar suscripción',
+    myAccount: 'Mi cuenta',
     featureCards: {
       noLogs: { title: 'Privacidad documentada', desc: 'Consulta el estado de la política de privacidad y los datos necesarios para prestar el servicio.' },
     },
@@ -107,6 +110,8 @@ export const landingMessages: Record<'es' | 'en', TranslationTree> = {
     plansLoading: 'Loading plans…',
     plansEmpty: 'No plans are available right now.',
     plansUnavailable: 'The plans could not be loaded.',
+    manageSubscription: 'Manage subscription',
+    myAccount: 'My account',
     featureCards: {
       noLogs: { title: 'Documented privacy', desc: 'Check privacy policy status and the data required to provide the service.' },
     },
@@ -190,10 +195,12 @@ export function publicLandingText(language: 'es' | 'en', path: string): string |
 
 export function useLandingLocale() {
   const app = useLocale()
+  const publicLocale = computed(() => app.locale.value === 'es' ? 'es' : 'en')
   return {
     ...app,
+    publicLocale,
     t(path: string, params?: Record<string, string | number>) {
-      return publicLandingText(app.locale.value === 'en' ? 'en' : 'es', path) ?? app.t(path, params)
+      return publicLandingText(publicLocale.value, path) ?? app.t(path, params)
     },
   }
 }

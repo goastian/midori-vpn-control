@@ -726,6 +726,12 @@ p {
   line-height: 1.6;
   color: var(--muted);
 }
+.pricing-status {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  color: var(--muted);
+}
 .billing-toggle {
   display: inline-flex;
   flex-wrap: wrap;

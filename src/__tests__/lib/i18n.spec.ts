@@ -76,7 +76,7 @@ describe('locale catalogs', () => {
     for (const [file, source] of Object.entries(viewSources)) {
       for (const match of source.matchAll(/\bt\(\s*['"]([A-Za-z][A-Za-z0-9_.-]*)['"]/g)) {
         const path = match[1]
-        if (file.endsWith('/LandingView.vue') && publicLandingText('en', path)) {
+        if (source.includes('useLandingLocale()') && publicLandingText('en', path)) {
           expect(publicLandingText('es', path)?.trim(), `es:${path}`).toBeTruthy()
         } else {
           expect(canonical.has(path), `${file}:${path}`).toBe(true)
