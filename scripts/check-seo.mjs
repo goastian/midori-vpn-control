@@ -153,8 +153,10 @@ try {
   await request.close()
   const signedIn = await browser.newContext()
   await signedIn.addInitScript(() => localStorage.setItem('refresh_token', 'seo-local-test'))
+  let refreshGate
   await signedIn.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname
+    if (path.endsWith('/auth/refresh')) await refreshGate
     const data = path.endsWith('/auth/refresh')
       ? { access_token: 'seo-local-test-access' }
       : path.endsWith('/control/me')
@@ -176,15 +178,22 @@ try {
   signedInPage.on('console', (message) => {
     if (/hydration/i.test(message.text())) results.errors.push(message.text())
   })
-  await signedInPage.goto(base + '/')
-  await signedInPage.waitForURL(base + '/dashboard')
-  await signedInPage.waitForTimeout(300)
-  assert.match(await signedInPage.locator('meta[name="robots"]').getAttribute('content'), /noindex/)
-  assert.equal(await signedInPage.locator('link[rel="canonical"]').count(), 0)
-  await signedInPage.goto(base + '/en/')
-  await signedInPage.waitForURL(base + '/dashboard')
-  assert.equal(await signedInPage.locator('link[rel="canonical"]').count(), 0)
-  results.authenticatedLanding = 'redirected to dashboard without hydrating the public page'
+  for (const path of ['/', '/en/']) {
+    let completeRefresh
+    refreshGate = new Promise((resolve) => { completeRefresh = resolve })
+    try {
+      await signedInPage.goto(base + path, { waitUntil: 'domcontentloaded' })
+      await signedInPage.locator('#entry-session-status').waitFor({ state: 'visible' })
+      assert.ok(!(await signedInPage.locator('#pricing').isVisible()))
+    } finally {
+      completeRefresh()
+    }
+    await signedInPage.waitForURL(base + '/dashboard')
+    await signedInPage.locator('#entry-session-status').waitFor({ state: 'hidden' })
+    assert.match(await signedInPage.locator('meta[name="robots"]').getAttribute('content'), /noindex/)
+    assert.equal(await signedInPage.locator('link[rel="canonical"]').count(), 0)
+  }
+  results.authenticatedLanding = 'showed session status instead of the landing before dashboard'
   await signedIn.close()
   assert.deepEqual(results.errors, [], 'no hydration errors or page exceptions')
   await writeFile(`${output}/playwright.json`, JSON.stringify(results, null, 2))

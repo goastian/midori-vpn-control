@@ -25,4 +25,4 @@ async function bootstrap() {
   app.mount('#app')
 }
 
-void bootstrap()
+void bootstrap().finally(() => document.documentElement.removeAttribute('data-session-restore'))

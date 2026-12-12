@@ -97,6 +97,18 @@ body {
 #app {
   min-height: 100dvh;
 }
+#entry-session-status,
+html[data-session-restore] #app {
+  display: none;
+}
+html[data-session-restore] #entry-session-status {
+  display: grid;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 1.5rem;
+  place-items: center;
+  text-align: center;
+}
 button,
 a,
 input,

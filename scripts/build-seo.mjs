@@ -1,4 +1,5 @@
 import { build } from 'vite'
+import { createHash } from 'node:crypto'
 import { readFile, writeFile, mkdir, rm } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -8,7 +9,7 @@ await build({ build: { manifest: true } })
 await build({ build: { ssr: 'src/entry-server.ts', outDir: temporary, emptyOutDir: true } })
 
 try {
-  const { render, renderHead, publicLocales, publicPath, SITE_URL } = await import(
+  const { render, renderSessionStatus, renderHead, publicLocales, publicPath, SITE_URL } = await import(
     pathToFileURL(resolve(temporary, 'entry-server.js')).href
   )
   const template = await readFile('dist/index.html', 'utf8')
@@ -17,6 +18,10 @@ try {
   const landingCSS = (landing?.css ?? [])
     .map((file) => `<link rel="stylesheet" href="/${file}" />`)
     .join('\n')
+  const sessionScript = await readFile(new URL('./landing-session.js', import.meta.url))
+  const sessionHash = createHash('sha256').update(sessionScript).digest('hex').slice(0, 16)
+  const sessionAsset = `/assets/landing-session-${sessionHash}.js`
+  await writeFile(`dist${sessionAsset}`, sessionScript)
   const document = (head, body, locale = 'es', css = '') =>
     template
       .replace(/lang="es"/, `lang="${locale}"`)
@@ -27,10 +32,10 @@ try {
   for (const locale of publicLocales) {
     const folder = `dist${publicPath(locale)}`
     await mkdir(folder, { recursive: true })
-    await writeFile(
-      `${folder}index.html`,
-      document(renderHead(locale), await render(locale), locale, landingCSS),
-    )
+    const landing = document(renderHead(locale), await render(locale), locale, landingCSS)
+      .replace('</head>', `<script src="${sessionAsset}"></script>\n</head>`)
+      .replace('<div id="app">', `${await renderSessionStatus(locale)}\n<div id="app">`)
+    await writeFile(`${folder}index.html`, landing)
   }
   await writeFile('dist/private.html', document(renderHead(), ''))
   const notFound =
