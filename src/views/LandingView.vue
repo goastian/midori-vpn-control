@@ -86,10 +86,29 @@ const plans = ref<VpnPlan[]>([])
 const plansLoading = ref(true)
 const plansUnavailable = ref(false)
 const annual = ref(true)
+const billingPeriod = computed(() => annual.value ? 'yearly' : 'monthly')
 const usd = computed(() => new Intl.NumberFormat(localeForIntl.value, {
   style: 'currency',
   currency: 'USD',
   currencyDisplay: 'narrowSymbol',
+}))
+const pricingCards = computed(() => plans.value.map((plan) => {
+  const period = billingPeriod.value
+  const price = plan[`${period}_price`]
+  const isFree = plan.monthly_price === 0 && plan.yearly_price === 0
+  const checkoutParams = new URLSearchParams({
+    product: String(plan.product_id),
+    plan: String(plan.id),
+    period,
+    currency: 'USD',
+    locale: locale.value === 'en' ? 'en' : 'es',
+  })
+  return {
+    plan,
+    price,
+    isFree,
+    checkoutUrl: isFree || price > 0 ? `https://payments.astian.org/checkout?${checkoutParams}` : null,
+  }
 }))
 
 async function loadPlans() {
@@ -542,18 +561,28 @@ const trustCards = computed(() => [
           </div>
         </div>
         <div v-if="plans.length" class="pricing-grid">
-          <article v-for="plan in plans" :key="plan.id" class="price-card">
+          <article v-for="{ plan, price, isFree, checkoutUrl } in pricingCards" :key="plan.id" class="price-card">
             <div class="price-card-heading">
-              <h3>{{ plan.name }}</h3>
+              <h3 :id="`plan-name-${plan.id}`">{{ plan.name }}</h3>
             </div>
             <p class="plan-description">{{ plan.description }}</p>
-            <p v-if="plan.monthly_price || plan.yearly_price" class="plan-price">
-              <strong>{{ usd.format((annual ? plan.yearly_price : plan.monthly_price) / 100) }}</strong>
+            <p v-if="price > 0" class="plan-price">
+              <strong>{{ usd.format(price / 100) }}</strong>
               <span>{{ t(annual ? 'landing.usdPerYear' : 'landing.usdPerMonth') }}</span>
             </p>
-            <p v-else class="plan-price">
+            <p v-else-if="isFree" class="plan-price">
               <strong>{{ t('landing.freePlan') }}</strong>
             </p>
+            <p v-else class="plan-price">{{ t('landing.billingPeriodUnavailable') }}</p>
+            <a
+              v-if="checkoutUrl"
+              :href="checkoutUrl"
+              class="vpn-button"
+              :aria-labelledby="`plan-action-${plan.id} plan-name-${plan.id}`"
+            >
+              <span :id="`plan-action-${plan.id}`">{{ t(isFree ? 'landing.chooseFreePlan' : 'landing.continueToCheckout') }}</span>
+              <AppIcon name="arrow" />
+            </a>
             <ul v-if="plan.features?.length" role="list">
               <li v-for="(feature, index) in plan.features" :key="index">
                 <AppIcon name="check" />{{ feature }}

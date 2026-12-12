@@ -12,6 +12,9 @@ All notable changes to Midori VPN Control are documented here.
 
 ### Changed
 
+- Give every available MidoriVPN plan a checkout link that preserves the plan,
+  billing period and language selected on the public site.
+
 - Replace pending legal notices with the existing published Astian privacy and
   terms documents explicitly authorized by the operator for the 2.0.0 launch.
   Keep legal information available without an account and artifact availability

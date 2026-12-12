@@ -88,9 +88,42 @@ describe('landing release target', () => {
     expect(pricing.findAll('article h3').map((heading) => heading.text())).toEqual(['MidoriVPN One'])
     expect(pricing.text()).toContain('10 devices')
     expect(pricing.get('.plan-price').text()).toContain('$95.88')
+    const checkout = pricing.get('article a')
+    expect(checkout.text()).toBe('Continue to checkout')
+    expect(checkout.attributes('href')).toBe(
+      'https://payments.astian.org/checkout?product=2&plan=9&period=yearly&currency=USD&locale=en',
+    )
     await pricing.get('.billing-toggle button:first-child').trigger('click')
     expect(pricing.get('.plan-price').text()).toContain('$9.99')
+    expect(checkout.attributes('href')).toBe(
+      'https://payments.astian.org/checkout?product=2&plan=9&period=monthly&currency=USD&locale=en',
+    )
     expect(fetchCatalog).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+
+  it('links the free plan and only offers paid checkout for an available billing period', async () => {
+    fetchCatalog.mockResolvedValueOnce(Response.json({
+      ...catalog,
+      plans: [
+        { id: 8, product_id: 2, is_active: true, name: 'MidoriVPN Free', monthly_price: 0, yearly_price: 0 },
+        { id: 9, product_id: 2, is_active: true, name: 'MidoriVPN One', monthly_price: 999, yearly_price: 0 },
+      ],
+    }))
+    const wrapper = mount(LandingView, { global: { stubs: { RouterLink: true } } })
+    await flushPromises()
+    const pricing = wrapper.get('#pricing')
+    const [free, paid] = pricing.findAll('article')
+    expect(free.get('a').text()).toBe('Elegir plan gratis')
+    expect(free.get('a').attributes('href')).toBe(
+      'https://payments.astian.org/checkout?product=2&plan=8&period=yearly&currency=USD&locale=es',
+    )
+    expect(paid.get('.plan-price').text()).toBe('No disponible para este periodo.')
+    expect(paid.find('a').exists()).toBe(false)
+
+    await pricing.get('.billing-toggle button:first-child').trigger('click')
+    expect(paid.get('a').text()).toBe('Continuar al pago')
+    expect(paid.get('a').attributes('href')).toContain('plan=9&period=monthly')
     wrapper.unmount()
   })
 
